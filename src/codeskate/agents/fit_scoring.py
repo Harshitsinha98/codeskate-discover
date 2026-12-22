@@ -42,7 +42,13 @@ description. Keep reasoning to 2-3 concrete sentences. No encouragement, no fill
 
 
 def load_targets() -> dict[str, Any]:
-    path = CONFIG_DIR / "targets.yaml"
+    """The local file written by the web UI wins over the committed example.
+
+    `targets.local.yaml` is gitignored because it holds personal details (salary,
+    notice period) that should never end up in a public repository.
+    """
+    local = CONFIG_DIR / "targets.local.yaml"
+    path = local if local.exists() else CONFIG_DIR / "targets.yaml"
     if not path.exists():
         raise SystemExit(f"missing {path}")
     return yaml.safe_load(path.read_text()) or {}
@@ -288,6 +294,10 @@ def _remote_is_open(loc: str, locations: list[str], explicit_exclude: list[str])
         return True  # "Remote" with no region attached — open to anyone
 
     targets = {w for loc_name in locations for w in loc_name.split()}
+    # The feed is India-only, so a remote role open to all of India is open to
+    # someone in any Indian city. Without this, choosing "Bengaluru" silently
+    # dropped every "Remote - India" posting.
+    targets.add("india")
     return any(_place_matches(w, targets) for w in remainder)
 
 

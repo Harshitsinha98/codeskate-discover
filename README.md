@@ -26,7 +26,17 @@ one real person.
 
 ---
 
-## Start here
+## Start here (easiest)
+
+1. Install Python 3.11 or newer from <https://www.python.org/downloads/> (on Windows, tick "Add Python to PATH").
+2. Download this repo and open the folder.
+3. **Windows:** double-click `start.bat`. **Mac/Linux:** run `./start.sh`.
+4. Your browser opens <http://localhost:8000>. The Home page tells you the one thing to do next:
+   add your OpenAI key in Settings, upload your resume, choose the job you want, then click **Find my jobs**.
+
+Your resume, preferences (`config/targets.local.yaml`) and API key (`.env`) stay on your computer and are gitignored.
+
+## Start here (manual)
 
 ```bash
 uv venv --python 3.11
