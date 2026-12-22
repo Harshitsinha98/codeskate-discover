@@ -6,6 +6,8 @@ data/inbox/*
 !data/inbox/.gitkeep
 data/*.db
 data/out/
+# written by the web UI — holds salary and notice period
+config/targets.local.yaml
 
 # python
 __pycache__/

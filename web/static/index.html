@@ -1,500 +1,798 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CodeSkate — career agents</title>
+<title>CodeSkate — your job search assistant</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
-  body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .log { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
-  [x-cloak] { display: none; }
+  body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .chip { display:inline-flex; align-items:center; gap:.35rem; padding:.2rem .6rem; border-radius:999px; font-size:.75rem; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; border-radius:.6rem; font-weight:600; font-size:.875rem; padding:.55rem 1rem; transition:background .15s, opacity .15s; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .btn-primary { background:#4f46e5; color:#fff; } .btn-primary:hover:not(:disabled) { background:#4338ca; }
+  .btn-soft { background:#eef2ff; color:#3730a3; } .btn-soft:hover:not(:disabled) { background:#e0e7ff; }
+  .btn-ghost { background:#fff; color:#334155; border:1px solid #e2e8f0; } .btn-ghost:hover:not(:disabled) { background:#f8fafc; }
+  .btn-green { background:#059669; color:#fff; } .btn-green:hover:not(:disabled) { background:#047857; }
+  .card { background:#fff; border:1px solid #e2e8f0; border-radius:1rem; }
+  .input { width:100%; border:1px solid #cbd5e1; border-radius:.6rem; padding:.55rem .75rem; font-size:.875rem; background:#fff; }
+  .input:focus { outline:2px solid #c7d2fe; border-color:#6366f1; }
+  .navbtn[aria-current="page"] { background:#eef2ff; color:#3730a3; }
+  .fade-in { animation: f .18s ease-out; } @keyframes f { from { opacity:0; transform:translateY(4px) } to { opacity:1; transform:none } }
 </style>
 </head>
-<body class="h-full bg-slate-950 text-slate-200">
+<body class="bg-slate-50 text-slate-800 min-h-screen">
 
-<div class="min-h-full">
-  <!-- header -->
-  <header class="border-b border-slate-800 bg-slate-900/60 sticky top-0 z-20 backdrop-blur">
-    <div class="max-w-6xl mx-auto px-5 py-3 flex items-center gap-4">
-      <div class="font-semibold tracking-tight text-white">CodeSkate</div>
-      <div class="text-xs text-slate-500 hidden sm:block">18 agents working your job hunt</div>
-      <div class="ml-auto flex items-center gap-4 text-xs">
-        <div id="providerBadge" class="px-2 py-1 rounded bg-slate-800 text-slate-400">—</div>
-        <div class="text-right">
-          <div class="text-slate-500">spend</div>
-          <div id="spendText" class="font-medium text-slate-200">$0.0000</div>
-        </div>
-        <div class="w-24 h-1.5 bg-slate-800 rounded overflow-hidden">
-          <div id="spendBar" class="h-full bg-emerald-500" style="width:0%"></div>
-        </div>
-      </div>
+<!-- ================= header ================= -->
+<header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center gap-3">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white grid place-items-center font-bold">C</div>
+      <div class="font-semibold text-slate-900">CodeSkate</div>
     </div>
-    <div class="max-w-6xl mx-auto px-5 flex gap-1 text-sm">
-      <button data-tab="setup"    class="tab px-3 py-2 border-b-2 border-transparent">Get started</button>
-      <button data-tab="matches"  class="tab px-3 py-2 border-b-2 border-transparent">Matches</button>
-      <button data-tab="pipeline" class="tab px-3 py-2 border-b-2 border-transparent">Pipeline</button>
-      <button data-tab="cost"     class="tab px-3 py-2 border-b-2 border-transparent">Cost</button>
+    <nav class="ml-4 hidden md:flex gap-1 text-sm" id="nav">
+      <button class="navbtn px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100" data-view="home">Home</button>
+      <button class="navbtn px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100" data-view="jobs">Jobs <span id="navJobsCount" class="ml-1 text-xs text-slate-400"></span></button>
+      <button class="navbtn px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100" data-view="tracker">My applications</button>
+      <button class="navbtn px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100" data-view="profile">Profile &amp; preferences</button>
+      <button class="navbtn px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100" data-view="settings">Settings</button>
+    </nav>
+    <div class="ml-auto flex items-center gap-2">
+      <div id="spendPill" class="chip bg-slate-100 text-slate-600" title="Money spent on AI so far"></div>
     </div>
-  </header>
-
-  <main class="max-w-6xl mx-auto px-5 py-6">
-
-    <!-- ============ SETUP ============ -->
-    <section id="tab-setup" class="tabpane space-y-5">
-
-      <div id="nextPanel" class="rounded-lg border border-indigo-800/60 bg-indigo-950/30 p-4">
-        <div class="text-xs uppercase tracking-wide text-indigo-400 mb-2">Career manager says</div>
-        <div id="nextActions" class="space-y-2 text-sm text-slate-300">loading…</div>
-      </div>
-
-      <!-- step 1 -->
-      <div class="rounded-lg border border-slate-800 bg-slate-900/40 p-5">
-        <div class="flex items-start gap-3">
-          <div id="s1dot" class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-slate-700 text-white text-xs grid place-items-center font-semibold">1</div>
-          <div class="flex-1">
-            <h2 class="font-medium text-white">Give it your documents</h2>
-            <p class="text-sm text-slate-400 mt-1">
-              Your resume (PDF) and a brag document (.md) listing achievements <b>with numbers</b>.
-              Everything downstream is built from these — vague inputs produce a vague system.
-            </p>
-
-            <div class="mt-3 flex flex-wrap items-center gap-3">
-              <label class="cursor-pointer px-3 py-2 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium">
-                Choose files
-                <input id="fileInput" type="file" multiple accept=".pdf,.md,.txt" class="hidden">
-              </label>
-              <a href="/static/brag-template.md" download class="text-sm text-indigo-400 hover:underline">Download brag template</a>
-            </div>
-            <div id="inboxList" class="mt-3 flex flex-wrap gap-2"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- step 2 -->
-      <div class="rounded-lg border border-slate-800 bg-slate-900/40 p-5">
-        <div class="flex items-start gap-3">
-          <div id="s2dot" class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-slate-700 text-white text-xs grid place-items-center font-semibold">2</div>
-          <div class="flex-1">
-            <h2 class="font-medium text-white">Build your skill graph <span class="text-xs text-slate-500 font-normal">Agents 1 + 2 · ~$0.02</span></h2>
-            <p class="text-sm text-slate-400 mt-1">
-              Extracts every skill with a level and, critically, <b>whether there is evidence for it</b>.
-              Skills without evidence are never claimed on a tailored resume.
-            </p>
-            <button id="btnProfile" class="mt-3 px-3 py-2 rounded bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium disabled:opacity-40">
-              Build skill graph
-            </button>
-            <div id="profileBox" class="mt-4"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- step 3 -->
-      <div class="rounded-lg border border-slate-800 bg-slate-900/40 p-5">
-        <div class="flex items-start gap-3">
-          <div id="s3dot" class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-slate-700 text-white text-xs grid place-items-center font-semibold">3</div>
-          <div class="flex-1">
-            <h2 class="font-medium text-white">Pull live jobs <span class="text-xs text-emerald-500 font-normal">Agent 4 · free</span></h2>
-            <p class="text-sm text-slate-400 mt-1">
-              Reads companies' own public job boards — Greenhouse, Lever, Ashby and Workday.
-              No scraping, no API keys, no cost. Takes 2–3 minutes.
-            </p>
-            <button id="btnDiscover" class="mt-3 px-3 py-2 rounded bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium">
-              Find jobs
-            </button>
-            <div id="jobsCount" class="mt-3 text-sm text-slate-400"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- step 4 -->
-      <div class="rounded-lg border border-slate-800 bg-slate-900/40 p-5">
-        <div class="flex items-start gap-3">
-          <div id="s4dot" class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-slate-700 text-white text-xs grid place-items-center font-semibold">4</div>
-          <div class="flex-1">
-            <h2 class="font-medium text-white">Score the matches <span class="text-xs text-slate-500 font-normal">Agent 5 · ~$0.006/job</span></h2>
-            <p class="text-sm text-slate-400 mt-1">
-              A free rule-based filter throws out the obvious misses first, then only the survivors
-              are scored — with a written reason for each.
-            </p>
-            <div class="mt-3 flex items-center gap-3">
-              <button id="btnScore" class="px-3 py-2 rounded bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium">Score jobs</button>
-              <label class="text-sm text-slate-400">max
-                <input id="scoreLimit" type="number" value="25" min="1" max="200"
-                       class="ml-2 w-16 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-200">
-              </label>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- live log -->
-      <div id="taskCard" class="hidden rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-        <div class="flex items-center gap-2">
-          <div id="spinner" class="w-3 h-3 rounded-full bg-indigo-500 animate-pulse"></div>
-          <div id="taskLabel" class="text-sm font-medium text-white"></div>
-          <button id="taskClose" class="ml-auto text-xs text-slate-500 hover:text-slate-300">dismiss</button>
-        </div>
-        <pre id="taskLog" class="log mt-3 max-h-56 overflow-auto whitespace-pre-wrap text-slate-400"></pre>
-        <div id="taskError" class="hidden mt-2 text-sm text-rose-400"></div>
-      </div>
-    </section>
-
-    <!-- ============ MATCHES ============ -->
-    <section id="tab-matches" class="tabpane hidden space-y-4">
-      <div class="flex flex-wrap items-center gap-3">
-        <h2 class="font-medium text-white">Scored matches</h2>
-        <label class="text-sm text-slate-400 ml-auto">min score
-          <input id="minScore" type="number" value="0" min="0" max="100"
-                 class="ml-2 w-16 bg-slate-800 border border-slate-700 rounded px-2 py-1">
-        </label>
-        <button id="btnShortlist" class="px-3 py-2 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium">
-          Shortlist strong ones
-        </button>
-      </div>
-      <div class="rounded-lg border border-amber-900/50 bg-amber-950/20 p-3 text-sm text-amber-200/80">
-        <b>The only test that matters:</b> read the top 20 and ask — would I actually apply to 15 of these?
-        If not, the filters in <code class="text-amber-300">config/targets.yaml</code> need work. Building
-        anything on top of bad matching is wasted effort.
-      </div>
-      <div id="matchList" class="space-y-2"></div>
-    </section>
-
-    <!-- ============ PIPELINE ============ -->
-    <section id="tab-pipeline" class="tabpane hidden space-y-4">
-      <h2 class="font-medium text-white">Your pipeline</h2>
-      <div id="funnelRow" class="flex flex-wrap gap-2"></div>
-      <div id="ratesBox" class="text-sm text-slate-400"></div>
-      <div id="appList" class="space-y-2"></div>
-    </section>
-
-    <!-- ============ COST ============ -->
-    <section id="tab-cost" class="tabpane hidden space-y-4">
-      <h2 class="font-medium text-white">What you have actually spent</h2>
-      <p class="text-sm text-slate-400">
-        Logged per agent on every call. This is also how you learn your real cost per user
-        before there is anything to sell.
-      </p>
-      <div id="costBox"></div>
-    </section>
-
-  </main>
-</div>
-
-<!-- detail drawer -->
-<div id="drawer" class="hidden fixed inset-0 z-30">
-  <div id="drawerBg" class="absolute inset-0 bg-black/60"></div>
-  <div class="absolute right-0 top-0 h-full w-full max-w-2xl bg-slate-900 border-l border-slate-800 overflow-y-auto">
-    <div class="sticky top-0 bg-slate-900 border-b border-slate-800 px-5 py-3 flex items-center">
-      <div id="drawerTitle" class="font-medium text-white text-sm"></div>
-      <button id="drawerClose" class="ml-auto text-slate-500 hover:text-slate-200 text-lg leading-none">&times;</button>
-    </div>
-    <div id="drawerBody" class="p-5 space-y-4 text-sm"></div>
   </div>
+  <!-- mobile nav -->
+  <nav class="md:hidden border-t border-slate-100 flex overflow-x-auto text-sm px-2" id="navMobile">
+    <button class="navbtn px-3 py-2 whitespace-nowrap text-slate-600" data-view="home">Home</button>
+    <button class="navbtn px-3 py-2 whitespace-nowrap text-slate-600" data-view="jobs">Jobs</button>
+    <button class="navbtn px-3 py-2 whitespace-nowrap text-slate-600" data-view="tracker">Applications</button>
+    <button class="navbtn px-3 py-2 whitespace-nowrap text-slate-600" data-view="profile">Profile</button>
+    <button class="navbtn px-3 py-2 whitespace-nowrap text-slate-600" data-view="settings">Settings</button>
+  </nav>
+</header>
+
+<main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+  <!-- ================= HOME ================= -->
+  <section data-pane="home" class="pane space-y-6">
+    <div>
+      <h1 id="hello" class="text-2xl sm:text-3xl font-bold text-slate-900">Welcome</h1>
+      <p class="text-slate-500 mt-1">Your assistant finds jobs that fit you, rewrites your resume for each one, and keeps track of where you applied.</p>
+    </div>
+
+    <!-- the one thing to do now -->
+    <div id="nextCard" class="rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white p-6 sm:p-7 shadow-sm">
+      <div class="text-xs uppercase tracking-wider text-indigo-200 font-semibold">Your next step</div>
+      <div id="nextLabel" class="text-xl sm:text-2xl font-semibold mt-1">Loading…</div>
+      <div id="nextWhy" class="text-indigo-100 mt-1 text-sm"></div>
+      <button id="nextBtn" class="mt-4 btn bg-white text-indigo-700 hover:bg-indigo-50">Start</button>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="stats"></div>
+
+    <div class="card p-5 sm:p-6">
+      <h2 class="font-semibold text-slate-900">How it works</h2>
+      <ol id="steps" class="mt-4 space-y-2"></ol>
+    </div>
+  </section>
+
+  <!-- ================= JOBS ================= -->
+  <section data-pane="jobs" class="pane hidden space-y-5">
+    <div class="flex flex-wrap items-end gap-3">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Jobs for you</h1>
+        <p class="text-slate-500 text-sm mt-1">Each job is scored out of 100 against your resume, with the reason written out.</p>
+      </div>
+      <div class="ml-auto flex gap-2">
+        <button id="btnFindJobs" class="btn btn-primary">Find new jobs</button>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="inline-flex bg-white border border-slate-200 rounded-xl p-1 text-sm" id="jobFilter">
+        <button data-f="strong" class="px-3 py-1.5 rounded-lg">Strong (70+)</button>
+        <button data-f="possible" class="px-3 py-1.5 rounded-lg">Worth a look (55–69)</button>
+        <button data-f="all" class="px-3 py-1.5 rounded-lg">All scored</button>
+      </div>
+      <label class="text-sm text-slate-500 flex items-center gap-2 ml-1">
+        <input type="checkbox" id="hideActed" class="rounded"> Hide jobs I already saved or applied to
+      </label>
+    </div>
+
+    <div id="jobList" class="space-y-3"></div>
+  </section>
+
+  <!-- ================= TRACKER ================= -->
+  <section data-pane="tracker" class="pane hidden space-y-5">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">My applications</h1>
+      <p class="text-slate-500 text-sm mt-1">Move a job along when something happens. You will be reminded to follow up when it goes quiet.</p>
+    </div>
+    <div id="rates" class="text-sm text-slate-500"></div>
+    <div id="board" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+  </section>
+
+  <!-- ================= PROFILE ================= -->
+  <section data-pane="profile" class="pane hidden space-y-6">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">Profile &amp; preferences</h1>
+      <p class="text-slate-500 text-sm mt-1">The AI only uses what you give it here. It never invents experience.</p>
+    </div>
+
+    <!-- resume -->
+    <div class="card p-5 sm:p-6" id="secResume">
+      <div class="flex items-center gap-2">
+        <span class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 grid place-items-center text-sm font-bold">1</span>
+        <h2 class="font-semibold text-slate-900">Your resume</h2>
+      </div>
+      <label id="dropzone" class="mt-4 block border-2 border-dashed border-slate-300 rounded-xl p-6 text-center cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/40 transition">
+        <input id="fileInput" type="file" multiple accept=".pdf,.md,.txt" class="hidden">
+        <div class="text-slate-700 font-medium">Click to upload, or drop your resume here</div>
+        <div class="text-xs text-slate-400 mt-1">PDF, .txt or .md. Files stay on this computer.</div>
+      </label>
+      <div id="fileList" class="mt-3 flex flex-wrap gap-2"></div>
+    </div>
+
+    <!-- achievements -->
+    <div class="card p-5 sm:p-6" id="secAchievements">
+      <div class="flex items-center gap-2">
+        <span class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 grid place-items-center text-sm font-bold">2</span>
+        <h2 class="font-semibold text-slate-900">Your achievements <span class="text-xs font-normal text-slate-400">(strongly recommended)</span></h2>
+      </div>
+      <p class="text-sm text-slate-500 mt-2">Tailored resumes are built only from these, so a vague list gives a vague resume. One per line, with a number where you can.</p>
+      <textarea id="achText" rows="7" class="input mt-3 mono text-xs" placeholder="- Led a 20-person service desk shift; kept SLA above 95% across ~150 tickets/day
+- Built a multi-tenant CRM with role-based access, WhatsApp Business API and billing; used by 3 businesses
+- Built a clinic booking system with WhatsApp reminders on Cloudflare Workers; live at dspneurocenter.in
+- Built an AI phone agent that answers calls in Hindi and English (Whisper + GPT + TTS)"></textarea>
+      <div class="mt-3 flex flex-wrap items-center gap-3">
+        <button id="btnSaveAch" class="btn btn-soft">Save achievements</button>
+        <a href="/static/brag-template.md" download class="text-sm text-indigo-600 hover:underline">Download a longer template</a>
+      </div>
+    </div>
+
+    <!-- read -->
+    <div class="card p-5 sm:p-6" id="secRead">
+      <div class="flex items-center gap-2">
+        <span class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 grid place-items-center text-sm font-bold">3</span>
+        <h2 class="font-semibold text-slate-900">Let the AI read it</h2>
+      </div>
+      <p class="text-sm text-slate-500 mt-2">Pulls out your skills and checks which ones you can prove. Run it again whenever you change the files above. Costs about ₹2.</p>
+      <button id="btnProfile" class="btn btn-primary mt-3">Read my resume</button>
+      <div id="profileBox" class="mt-4"></div>
+    </div>
+
+    <!-- preferences -->
+    <div class="card p-5 sm:p-6" id="secPrefs">
+      <div class="flex items-center gap-2">
+        <span class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 grid place-items-center text-sm font-bold">4</span>
+        <h2 class="font-semibold text-slate-900">What job do you want?</h2>
+      </div>
+      <p class="text-sm text-slate-500 mt-2">Pick up to 4 kinds of role. Fewer choices give a cleaner list.</p>
+      <div id="roleCards" class="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+
+      <div class="mt-6">
+        <div class="text-sm font-medium text-slate-700">Where?</div>
+        <div id="cityChips" class="mt-2 flex flex-wrap gap-2"></div>
+        <label class="mt-3 inline-flex items-center gap-2 text-sm text-slate-600">
+          <input type="checkbox" id="remoteOk" class="rounded" checked> Include remote jobs open to India
+        </label>
+      </div>
+
+      <div class="mt-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <label class="text-sm"><span class="font-medium text-slate-700">Years of experience</span>
+          <input id="years" type="number" step="0.1" min="0" max="50" class="input mt-1"></label>
+        <label class="text-sm"><span class="font-medium text-slate-700">Minimum salary (LPA)</span>
+          <input id="minSalary" type="number" step="0.5" min="0" max="500" class="input mt-1" placeholder="e.g. 8"></label>
+        <label class="text-sm"><span class="font-medium text-slate-700">Notice period</span>
+          <input id="notice" type="text" class="input mt-1" placeholder="e.g. 90 days, buyout possible"></label>
+        <label class="text-sm"><span class="font-medium text-slate-700">Current role</span>
+          <input id="currentRole" type="text" class="input mt-1" placeholder="e.g. Service Desk Team Lead"></label>
+      </div>
+      <label class="block mt-4 text-sm"><span class="font-medium text-slate-700">Words to avoid in job titles</span>
+        <span class="text-slate-400"> (comma separated, optional)</span>
+        <input id="avoid" type="text" class="input mt-1" placeholder="e.g. night shift, voice process"></label>
+
+      <div class="mt-5 flex items-center gap-3">
+        <button id="btnSavePrefs" class="btn btn-primary">Save preferences</button>
+        <span id="prefsSaved" class="text-sm text-emerald-600 hidden">Saved</span>
+      </div>
+      <p class="text-xs text-slate-400 mt-3">Saved to config/targets.local.yaml on this computer. That file is never uploaded to GitHub.</p>
+    </div>
+  </section>
+
+  <!-- ================= SETTINGS ================= -->
+  <section data-pane="settings" class="pane hidden space-y-6 max-w-3xl">
+    <h1 class="text-2xl font-bold text-slate-900">Settings</h1>
+
+    <div class="card p-5 sm:p-6">
+      <div class="flex items-center gap-2">
+        <h2 class="font-semibold text-slate-900">OpenAI key</h2>
+        <span id="keyBadge" class="chip"></span>
+      </div>
+      <p class="text-sm text-slate-500 mt-2">
+        Get one at <a class="text-indigo-600 hover:underline" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a>.
+        It is saved in the <span class="mono">.env</span> file on this computer only, and is never shown again here.
+      </p>
+      <div class="mt-3 flex gap-2">
+        <input id="apiKey" type="password" autocomplete="off" class="input mono" placeholder="sk-...">
+        <button id="btnSaveKey" class="btn btn-primary shrink-0">Save key</button>
+      </div>
+    </div>
+
+    <div class="card p-5 sm:p-6">
+      <h2 class="font-semibold text-slate-900">AI models and spending limit</h2>
+      <p class="text-sm text-slate-500 mt-2">The cheap model scores jobs. The smart model reads your resume and writes applications. Use model names exactly as they appear in your OpenAI account.</p>
+      <div class="mt-4 grid sm:grid-cols-3 gap-3">
+        <label class="text-sm"><span class="font-medium text-slate-700">Cheap model</span><input id="mCheap" class="input mt-1 mono"></label>
+        <label class="text-sm"><span class="font-medium text-slate-700">Smart model</span><input id="mSmart" class="input mt-1 mono"></label>
+        <label class="text-sm"><span class="font-medium text-slate-700">Stop after (USD)</span><input id="spendLimit" type="number" min="1" step="1" class="input mt-1"></label>
+      </div>
+      <button id="btnSaveModels" class="btn btn-soft mt-4">Save</button>
+    </div>
+
+    <div class="card p-5 sm:p-6">
+      <h2 class="font-semibold text-slate-900">What you have spent</h2>
+      <div id="costBox" class="mt-3"></div>
+    </div>
+  </section>
+</main>
+
+<!-- ================= job drawer ================= -->
+<div id="drawer" class="hidden fixed inset-0 z-40">
+  <div id="drawerBg" class="absolute inset-0 bg-slate-900/40"></div>
+  <aside class="absolute right-0 top-0 h-full w-full max-w-2xl bg-slate-50 shadow-xl flex flex-col fade-in">
+    <div class="bg-white border-b border-slate-200 px-5 py-4 flex items-start gap-3">
+      <div id="dScore"></div>
+      <div class="min-w-0 flex-1">
+        <div id="dTitle" class="font-semibold text-slate-900 leading-snug"></div>
+        <div id="dSub" class="text-sm text-slate-500"></div>
+      </div>
+      <button id="drawerClose" class="text-slate-400 hover:text-slate-700 text-2xl leading-none" aria-label="Close">&times;</button>
+    </div>
+    <div id="dBody" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
+    <div class="bg-white border-t border-slate-200 px-5 py-3 flex flex-wrap gap-2" id="dFooter"></div>
+  </aside>
 </div>
+
+<!-- ================= task progress ================= -->
+<div id="task" class="hidden fixed bottom-4 right-4 left-4 sm:left-auto sm:w-[26rem] z-50 card shadow-lg p-4 fade-in">
+  <div class="flex items-center gap-2">
+    <div id="taskDot" class="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse"></div>
+    <div id="taskLabel" class="font-medium text-slate-900 text-sm"></div>
+    <button id="taskClose" class="ml-auto text-slate-400 hover:text-slate-700 text-sm">Close</button>
+  </div>
+  <div class="mt-3 h-2 bg-slate-100 rounded-full overflow-hidden"><div id="taskBar" class="h-full bg-indigo-500 transition-all" style="width:0%"></div></div>
+  <div id="taskLine" class="mt-2 text-xs text-slate-500 truncate"></div>
+  <div id="taskError" class="hidden mt-2 text-sm text-rose-600"></div>
+  <details class="mt-2"><summary class="text-xs text-slate-400 cursor-pointer">Details</summary>
+    <pre id="taskLog" class="mono mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-[11px] text-slate-500"></pre></details>
+</div>
+
+<!-- toast -->
+<div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm shadow-lg"></div>
 
 <script>
-const $ = (s) => document.querySelector(s);
-const api = async (path, opts) => {
+/* ============================== helpers ============================== */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const svg = (d, cls = 'w-3 h-3') => `<svg viewBox="0 0 20 20" class="${cls} inline-block" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I_CHECK = svg('<path d="M4 10.5l4 4 8-9"/>');
+const I_X = svg('<path d="M5 5l10 10M15 5L5 15"/>');
+const I_EXT = svg('<path d="M8 4H4v12h12v-4M11 3h6v6M17 3l-8 8"/>', 'w-3.5 h-3.5');
+const I_FILE = svg('<path d="M5 2h7l4 4v12H5zM12 2v4h4"/>', 'w-3.5 h-3.5');
+const USD_TO_INR = 88; // approximate, for display only
+const enc = (id) => id.split('/').map(encodeURIComponent).join('/');
+
+async function api(path, opts = {}) {
+  if (opts.json !== undefined) {
+    opts = { ...opts, method: opts.method || 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(opts.json) };
+  }
   const r = await fetch(path, opts);
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(body.detail || `${r.status}`);
+  if (!r.ok) {
+    const d = body.detail;
+    throw new Error(Array.isArray(d) ? d.map(x => x.msg).join('; ') : (d || `Request failed (${r.status})`));
+  }
   return body;
-};
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+function toast(msg, ms = 2200) {
+  const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), ms);
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast('Copied'); }
+  catch { toast('Could not copy. Select the text and copy it by hand.'); }
+}
+const money = (usd) => `₹${Math.round(usd * USD_TO_INR).toLocaleString('en-IN')}`;
+const scoreColour = (n) => n >= 70 ? 'bg-emerald-100 text-emerald-700' : n >= 55 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500';
+const scoreBadge = (n, big) => `<div class="${big ? 'w-14 h-14 text-xl' : 'w-12 h-12 text-lg'} shrink-0 rounded-xl grid place-items-center font-bold ${scoreColour(n)}">${n ?? '–'}</div>`;
 
-/* ---------- tabs ---------- */
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
-function showTab(name) {
-  document.querySelectorAll('.tabpane').forEach(p => p.classList.add('hidden'));
-  $(`#tab-${name}`).classList.remove('hidden');
-  document.querySelectorAll('.tab').forEach(b => {
-    const on = b.dataset.tab === name;
-    b.classList.toggle('border-indigo-500', on);
-    b.classList.toggle('text-white', on);
-    b.classList.toggle('text-slate-500', !on);
-  });
-  if (name === 'matches') loadMatches();
-  if (name === 'pipeline') loadPipeline();
-  if (name === 'cost') loadCost();
+const STAGE_LABEL = {
+  shortlisted: 'Saved', tailored: 'Ready to apply', applied: 'Applied', screen: 'Recruiter call',
+  interview: 'Interviewing', onsite: 'Final round', offer: 'Offer', accepted: 'Accepted',
+  rejected: 'Rejected', ghosted: 'No response', withdrawn: 'Withdrawn',
+};
+const MOVE_LABEL = {
+  tailored: 'Resume ready', applied: 'I applied', screen: 'Got a recruiter call', interview: 'Got an interview',
+  onsite: 'Reached final round', offer: 'Got an offer!', accepted: 'Accepted the offer', rejected: 'Rejected',
+  ghosted: 'No response', withdrawn: 'I withdrew',
+};
+
+/* ============================== navigation ============================== */
+let VIEW = 'home';
+function show(view) {
+  if (!document.querySelector(`[data-pane="${view}"]`)) view = 'home';
+  VIEW = view;
+  $$('.pane').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== view));
+  $$('.navbtn').forEach(b => b.setAttribute('aria-current', b.dataset.view === view ? 'page' : 'false'));
+  window.scrollTo({ top: 0 });
+  if (view === 'jobs') loadJobs();
+  if (view === 'tracker') loadTracker();
+  if (view === 'profile') loadSetup();
+  if (view === 'settings') loadSettings();
+  history.replaceState(null, '', '#' + view);
+}
+$$('.navbtn').forEach(b => b.onclick = () => show(b.dataset.view));
+
+function goTo(view, anchor) {
+  show(view);
+  if (anchor) setTimeout(() => $(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
 }
 
-/* ---------- task polling ---------- */
+/* ============================== tasks ============================== */
 let pollTimer = null;
-async function runTask(promise) {
-  const { task_id } = await promise;
-  $('#taskCard').classList.remove('hidden');
+async function runTask(startPromise) {
+  let task_id;
+  try { ({ task_id } = await startPromise); }
+  catch (e) { toast(e.message, 4000); return { state: 'error', error: e.message }; }
+  const box = $('#task');
+  box.classList.remove('hidden');
   $('#taskError').classList.add('hidden');
-  $('#taskLog').textContent = '';
-  $('#spinner').classList.add('animate-pulse');
+  $('#taskDot').className = 'w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse';
+  $('#taskBar').className = 'h-full bg-indigo-500 transition-all';
+  $('#taskBar').style.width = '3%';
+  $('#taskLog').textContent = ''; $('#taskLine').textContent = 'Starting…';
   clearInterval(pollTimer);
   return new Promise((resolve) => {
     pollTimer = setInterval(async () => {
-      const t = await api(`/api/task/${task_id}`);
+      let t;
+      try { t = await api(`/api/task/${task_id}`); } catch { return; }
       $('#taskLabel').textContent = t.label;
+      $('#taskBar').style.width = Math.max(3, t.progress || 0) + '%';
+      $('#taskLine').textContent = t.log[t.log.length - 1] || 'Working…';
       $('#taskLog').textContent = t.log.join('\n');
-      $('#taskLog').scrollTop = 1e6;
       if (t.state !== 'running') {
         clearInterval(pollTimer);
-        $('#spinner').classList.remove('animate-pulse');
         if (t.error) {
-          $('#taskError').textContent = t.error;
-          $('#taskError').classList.remove('hidden');
-          $('#spinner').classList.add('bg-rose-500');
+          $('#taskDot').className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+          $('#taskBar').className = 'h-full bg-rose-500';
+          $('#taskError').textContent = t.error; $('#taskError').classList.remove('hidden');
         } else {
-          $('#spinner').classList.remove('bg-rose-500');
+          $('#taskDot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+          $('#taskBar').className = 'h-full bg-emerald-500';
+          setTimeout(() => box.classList.add('hidden'), 4000);
         }
-        refresh();
+        await refresh();
         resolve(t);
       }
-    }, 900);
+    }, 800);
   });
 }
-$('#taskClose').onclick = () => $('#taskCard').classList.add('hidden');
+$('#taskClose').onclick = () => $('#task').classList.add('hidden');
 
-/* ---------- state ---------- */
-let STATE = null;
+/* ============================== state + home ============================== */
+let S = null;
 async function refresh() {
-  STATE = await api('/api/state');
-  const s = STATE;
+  S = await api('/api/state');
+  const s = S;
+  $('#spendPill').textContent = `AI spend ${money(s.spend.used)}`;
+  $('#navJobsCount').textContent = s.strong_matches ? s.strong_matches : '';
 
-  $('#providerBadge').textContent = `${s.provider} · ${s.models.smart}`;
-  $('#spendText').textContent = '$' + s.spend.used.toFixed(4);
-  $('#spendBar').style.width = Math.min(100, s.spend.used / s.spend.limit * 100) + '%';
-  $('#spendBar').className = 'h-full ' + (s.spend.used / s.spend.limit > 0.8 ? 'bg-rose-500' : 'bg-emerald-500');
+  const first = (s.profile?.name || '').split(' ')[0];
+  $('#hello').textContent = first ? `Hi ${first}` : 'Welcome';
 
-  $('#nextActions').innerHTML = s.next_actions.length
-    ? s.next_actions.map((a, i) => `
-        <div class="flex gap-2">
-          <span class="text-indigo-400 font-medium">${i + 1}.</span>
-          <div><div class="text-slate-100">${esc(a.label)}</div>
-          <div class="text-xs text-slate-500">${esc(a.why)}</div></div>
-        </div>`).join('')
-    : '<div class="text-slate-400">Nothing outstanding.</div>';
+  $('#nextLabel').textContent = s.next.label;
+  $('#nextWhy').textContent = s.next.why;
+  $('#nextBtn').textContent = ({ settings: 'Open settings', upload: 'Upload resume', profile: 'Read my resume',
+    preferences: 'Choose roles', find: 'Find my jobs', jobs: 'Show me', tracker: 'Open applications' })[s.next.action] || 'Go';
+  $('#nextBtn').onclick = () => doAction(s.next.action);
 
-  $('#inboxList').innerHTML = s.inbox_files.map(f => `
-    <span class="px-2 py-1 rounded bg-slate-800 text-xs flex items-center gap-2">
-      ${esc(f)} <button data-del="${esc(f)}" class="text-slate-500 hover:text-rose-400 leading-none">&times;</button>
-    </span>`).join('') || '<span class="text-xs text-slate-500">No files yet</span>';
-  $('#inboxList').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+  const stat = (n, label, sub) => `<div class="card p-4"><div class="text-2xl font-bold text-slate-900">${n}</div>
+    <div class="text-sm text-slate-600">${label}</div>${sub ? `<div class="text-xs text-slate-400 mt-0.5">${sub}</div>` : ''}</div>`;
+  $('#stats').innerHTML =
+    stat(s.jobs_total.toLocaleString('en-IN'), 'Openings found', 'India and remote') +
+    stat(s.strong_matches, 'Strong matches', `out of ${s.jobs_scored} scored`) +
+    stat(s.applied_total, 'Applied') +
+    stat(s.interviews_total, 'Interviews');
+
+  const steps = [
+    { done: s.api_key_set, label: 'Add your OpenAI key', act: 'settings' },
+    { done: s.inbox_files.length > 0, label: 'Upload your resume and achievements', act: 'upload' },
+    { done: !!s.profile, label: 'Let the AI read your resume', act: 'profile' },
+    { done: s.preferences_set, label: 'Choose the job you want', act: 'preferences' },
+    { done: s.jobs_scored > 0, label: 'Find and score jobs', act: 'find' },
+    { done: s.applied_total > 0, label: 'Prepare an application and apply', act: 'jobs' },
+  ];
+  const current = steps.findIndex(x => !x.done);
+  $('#steps').innerHTML = steps.map((x, i) => `
+    <li><button data-act="${x.act}" class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-slate-50 ${i === current ? 'bg-indigo-50 ring-1 ring-indigo-200' : ''}">
+      <span class="w-7 h-7 shrink-0 rounded-full grid place-items-center text-xs font-bold ${x.done ? 'bg-emerald-500 text-white' : i === current ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-500'}">
+        ${x.done ? '<svg viewBox="0 0 20 20" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>' : i + 1}</span>
+      <span class="text-sm ${x.done ? 'text-slate-400 line-through' : 'text-slate-700'}">${x.label}</span>
+      ${i === current ? '<span class="ml-auto text-xs font-semibold text-indigo-600">Do this now</span>' : ''}
+    </button></li>`).join('');
+  $$('#steps [data-act]').forEach(b => b.onclick = () => doAction(b.dataset.act));
+
+  renderFiles(); renderProfile();
+}
+
+function doAction(action) {
+  ({
+    settings: () => goTo('settings'),
+    upload: () => goTo('profile', '#secResume'),
+    profile: () => { goTo('profile', '#secRead'); },
+    preferences: () => goTo('profile', '#secPrefs'),
+    find: () => findJobs(),
+    jobs: () => show('jobs'),
+    tracker: () => show('tracker'),
+  })[action]?.();
+}
+
+/* ============================== profile ============================== */
+function renderFiles() {
+  const files = S.inbox_files;
+  $('#fileList').innerHTML = files.length ? files.map(f => `
+    <span class="chip bg-slate-100 text-slate-700">${I_FILE} ${esc(f)}
+      <button data-del="${esc(f)}" class="text-slate-400 hover:text-rose-600 text-base leading-none" title="Remove">&times;</button></span>`).join('')
+    : '<span class="text-sm text-slate-400">No files yet.</span>';
+  $$('#fileList [data-del]').forEach(b => b.onclick = async () => {
     await fetch('/api/upload/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' }); refresh();
   });
-
-  dot('#s1dot', s.inbox_files.length > 0);
-  dot('#s2dot', !!s.profile);
-  dot('#s3dot', s.jobs_total > 0);
-  dot('#s4dot', s.jobs_scored > 0);
-  $('#btnProfile').disabled = s.inbox_files.length === 0;
-
-  $('#jobsCount').textContent = s.jobs_total
-    ? `${s.jobs_total.toLocaleString()} jobs in the database · ${s.jobs_scored} scored`
-    : '';
-
-  if (s.profile) {
-    const p = s.profile;
-    $('#profileBox').innerHTML = `
-      <div class="rounded border border-slate-800 bg-slate-950/60 p-3">
-        <div class="text-sm text-white">${esc(p.name || 'unknown')} · ${esc(p.seniority || '?')} · ${p.years} yrs</div>
-        <div class="text-xs text-slate-500 mt-0.5">${esc(p.headline || '')}</div>
-        <div class="text-xs mt-2">
-          <span class="text-emerald-400">${p.skills_proven} evidence-backed</span>
-          <span class="text-slate-500"> / ${p.skills_total} skills · ${p.achievements} achievements</span>
-        </div>
-        <div class="mt-3 flex flex-wrap gap-1.5">
-          ${p.skills.map(k => `<span class="px-1.5 py-0.5 rounded text-xs ${k.proven
-            ? 'bg-emerald-950 text-emerald-300 border border-emerald-900'
-            : 'bg-slate-800 text-slate-500 border border-slate-700'}"
-            title="${k.proven ? 'evidence-backed' : 'self-claimed only — never used on a resume'}">${esc(k.name)} ${k.level}</span>`).join('')}
-        </div>
-        <div class="text-xs text-slate-500 mt-3">Grey = no evidence found. Those are never claimed on a tailored resume.</div>
-      </div>`;
-  }
+  $('#btnProfile').disabled = !files.length || !S.api_key_set;
+  $('#btnProfile').title = !S.api_key_set ? 'Add your OpenAI key in Settings first' : !files.length ? 'Upload your resume first' : '';
 }
-// An inline SVG tick rather than a "✓" character: that glyph is missing from
-// some system font stacks and renders as a hollow box.
-const TICK = `<svg viewBox="0 0 20 20" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
-  stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>`;
-function dot(sel, done) {
-  const el = $(sel);
-  el.className = `mt-0.5 w-6 h-6 shrink-0 rounded-full text-white text-xs grid place-items-center font-semibold ${
-    done ? 'bg-emerald-600' : 'bg-slate-700'}`;
-  el.innerHTML = done ? TICK : el.dataset.n;
+function renderProfile() {
+  const p = S.profile;
+  if (!p) { $('#profileBox').innerHTML = ''; return; }
+  $('#profileBox').innerHTML = `
+    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+      <div class="font-medium text-slate-900">${esc(p.name || 'Your profile')}</div>
+      <div class="text-sm text-slate-500">${esc(p.headline || '')} · ${p.years} years</div>
+      <div class="text-sm mt-2"><span class="text-emerald-700 font-medium">${p.skills_proven} skills you can prove</span>
+        <span class="text-slate-400"> of ${p.skills_total} · ${p.achievements} achievements</span></div>
+      ${p.achievements === 0 ? `<div class="mt-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+        No achievements found. Add some in step 2 and read your resume again, otherwise resumes cannot be tailored.</div>` : ''}
+      <div class="mt-3 flex flex-wrap gap-1.5">${p.skills.map(k => `<span class="chip ${k.proven
+        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-white text-slate-400 border border-slate-200'}"
+        title="${k.proven ? 'Backed by evidence' : 'No evidence found: never claimed on a resume'}">${esc(k.name)}</span>`).join('')}</div>
+      <div class="text-xs text-slate-400 mt-2">Green = proven by something in your documents. Grey = mentioned but not proven, so it is left off tailored resumes.</div>
+    </div>`;
 }
-document.querySelectorAll('[id$="dot"]').forEach((el, i) => el.dataset.n = String(i + 1));
 
-/* ---------- actions ---------- */
-$('#fileInput').onchange = async (e) => {
-  const fd = new FormData();
-  [...e.target.files].forEach(f => fd.append('files', f));
-  try { await api('/api/upload', { method: 'POST', body: fd }); } catch (err) { alert(err.message); }
-  e.target.value = ''; refresh();
+$('#fileInput').onchange = (e) => uploadFiles(e.target.files).then(() => e.target.value = '');
+const dz = $('#dropzone');
+dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('border-indigo-400'); };
+dz.ondragleave = () => dz.classList.remove('border-indigo-400');
+dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('border-indigo-400'); uploadFiles(e.dataTransfer.files); };
+async function uploadFiles(list) {
+  const fd = new FormData(); [...list].forEach(f => fd.append('files', f));
+  try { await api('/api/upload', { method: 'POST', body: fd }); toast('Uploaded'); }
+  catch (err) { toast(err.message, 4000); }
+  refresh();
+}
+$('#btnSaveAch').onclick = async () => {
+  try { await api('/api/achievements', { json: { text: $('#achText').value } }); toast('Saved. Now read your resume again.'); refresh(); }
+  catch (e) { toast(e.message, 4000); }
 };
 $('#btnProfile').onclick = () => runTask(api('/api/profile', { method: 'POST' }));
-$('#btnDiscover').onclick = () => runTask(api('/api/discover', { method: 'POST' }));
-$('#btnScore').onclick = async () => {
-  await runTask(api('/api/score', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ limit: +$('#scoreLimit').value })
-  }));
-  showTab('matches');
+
+/* ---- preferences ---- */
+let SETUP = null, chosenRoles = new Set(), chosenCities = new Set();
+async function loadSetup() {
+  SETUP = await api('/api/setup');
+  chosenRoles = new Set(SETUP.configured ? SETUP.roles : SETUP.suggested_roles);
+  chosenCities = new Set(SETUP.cities);
+  $('#years').value = SETUP.years || '';
+  $('#minSalary').value = SETUP.min_salary_lpa || '';
+  $('#notice').value = SETUP.notice_period || '';
+  $('#currentRole').value = SETUP.current_role || '';
+  $('#remoteOk').checked = SETUP.remote_ok;
+  $('#avoid').value = (SETUP.avoid || []).join(', ');
+  renderRoles(); renderCities();
+}
+function renderRoles() {
+  $('#roleCards').innerHTML = SETUP.catalogue.map(r => {
+    const on = chosenRoles.has(r.key), sug = SETUP.suggested_roles.includes(r.key);
+    return `<button data-role="${r.key}" class="text-left rounded-xl border p-4 transition ${on ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500' : 'border-slate-200 bg-white hover:border-slate-300'}">
+      <div class="flex items-center gap-2"><div class="font-medium text-slate-900">${esc(r.name)}</div>
+        ${sug ? '<span class="chip bg-violet-100 text-violet-700 !py-0">fits your resume</span>' : ''}
+        <span class="ml-auto w-5 h-5 rounded-md border grid place-items-center ${on ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300'}">${on ? I_CHECK : ''}</span></div>
+      <div class="text-xs text-slate-500 mt-1">${esc(r.tagline)}</div>
+      <div class="text-xs text-slate-400 mt-2">e.g. ${r.examples.map(esc).join(', ')}</div></button>`;
+  }).join('');
+  $$('#roleCards [data-role]').forEach(b => b.onclick = () => {
+    const k = b.dataset.role;
+    if (chosenRoles.has(k)) chosenRoles.delete(k);
+    else if (chosenRoles.size >= 4) return toast('Pick at most 4');
+    else chosenRoles.add(k);
+    renderRoles();
+  });
+}
+function renderCities() {
+  $('#cityChips').innerHTML = SETUP.all_cities.map(c => {
+    const on = chosenCities.has(c);
+    return `<button data-city="${esc(c)}" class="chip !text-sm !px-3 !py-1.5 border ${on ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-300 text-slate-600 hover:border-slate-400'}">${esc(c)}</button>`;
+  }).join('');
+  $$('#cityChips [data-city]').forEach(b => b.onclick = () => {
+    const c = b.dataset.city; chosenCities.has(c) ? chosenCities.delete(c) : chosenCities.add(c); renderCities();
+  });
+}
+$('#btnSavePrefs').onclick = async () => {
+  if (!chosenRoles.size) return toast('Pick at least one kind of role');
+  try {
+    await api('/api/setup', { json: {
+      roles: [...chosenRoles], cities: [...chosenCities], years: +$('#years').value || 0,
+      min_salary_lpa: +$('#minSalary').value || 0, notice_period: $('#notice').value,
+      current_role: $('#currentRole').value, remote_ok: $('#remoteOk').checked,
+      avoid: $('#avoid').value.split(',').map(x => x.trim()).filter(Boolean),
+    }});
+    $('#prefsSaved').classList.remove('hidden'); setTimeout(() => $('#prefsSaved').classList.add('hidden'), 2500);
+    toast('Preferences saved'); refresh();
+  } catch (e) { toast(e.message, 4000); }
 };
 
-/* ---------- matches ---------- */
-async function loadMatches() {
-  const { matches } = await api('/api/matches?limit=40&min_score=' + (+$('#minScore').value || 0));
-  $('#matchList').innerHTML = matches.length ? matches.map(m => {
-    const colour = m.score >= 70 ? 'text-emerald-400' : m.score >= 55 ? 'text-amber-400' : 'text-slate-500';
-    return `<div class="rounded-lg border border-slate-800 bg-slate-900/40 p-4">
-      <div class="flex items-start gap-3">
-        <div class="text-2xl font-semibold ${colour} w-12 text-right">${m.score}</div>
-        <div class="flex-1 min-w-0">
-          <div class="text-white text-sm font-medium">${esc(m.title)}</div>
-          <div class="text-xs text-slate-500">${esc(m.company)} · ${esc(m.location || '—')}
-            ${m.stage ? `· <span class="text-indigo-400">${esc(m.stage)}</span>` : ''}</div>
-          <div class="text-sm text-slate-400 mt-2">${esc(m.reasoning)}</div>
-          ${m.missing.length ? `<div class="text-xs text-rose-400/70 mt-1.5">missing: ${m.missing.slice(0,6).map(esc).join(', ')}</div>` : ''}
+/* ============================== jobs ============================== */
+let JOB_FILTER = 'strong';
+$$('#jobFilter [data-f]').forEach(b => b.onclick = () => { JOB_FILTER = b.dataset.f; loadJobs(); });
+$('#hideActed').onchange = loadJobs;
+$('#btnFindJobs').onclick = () => findJobs();
+
+async function findJobs() {
+  if (!S.api_key_set) { toast('Add your OpenAI key first'); return goTo('settings'); }
+  if (!S.profile) { toast('Let the AI read your resume first'); return goTo('profile', '#secRead'); }
+  if (!S.preferences_set) { toast('Choose the job you want first'); return goTo('profile', '#secPrefs'); }
+  const t = await runTask(api('/api/find', { json: { limit: 25 } }));
+  if (t.state === 'done') {
+    const r = t.result;
+    toast(r.scored ? `${r.scored} jobs scored, ${r.strong} strong` : 'No new matching jobs this time', 4000);
+    JOB_FILTER = r.strong ? 'strong' : 'all';
+    show('jobs');
+  }
+}
+
+async function loadJobs() {
+  $$('#jobFilter [data-f]').forEach(b => b.className = 'px-3 py-1.5 rounded-lg ' + (b.dataset.f === JOB_FILTER ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'));
+  const min = JOB_FILTER === 'strong' ? 70 : JOB_FILTER === 'possible' ? 55 : 0;
+  let { matches } = await api(`/api/matches?limit=200&min_score=${min}`);
+  if (JOB_FILTER === 'possible') matches = matches.filter(m => m.score < 70);
+  if ($('#hideActed').checked) matches = matches.filter(m => !m.stage);
+
+  if (!matches.length) return renderNoJobs();
+  $('#jobList').innerHTML = matches.map(m => `
+    <div class="card p-4 sm:p-5 hover:shadow-sm transition">
+      <div class="flex gap-4">
+        ${scoreBadge(m.score)}
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <button data-open="${esc(m.id)}" class="font-semibold text-slate-900 hover:text-indigo-700 text-left">${esc(m.title)}</button>
+            ${m.stage ? `<span class="chip bg-indigo-50 text-indigo-700">${esc(STAGE_LABEL[m.stage] || m.stage)}</span>` : ''}
+          </div>
+          <div class="text-sm text-slate-500">${esc(m.company)} · ${esc(m.location || 'Location not stated')}</div>
+          <p class="text-sm text-slate-600 mt-2">${esc(m.reasoning)}</p>
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            ${m.matched.slice(0, 5).map(x => `<span class="chip bg-emerald-50 text-emerald-700">${I_CHECK} ${esc(x)}</span>`).join('')}
+            ${m.missing.slice(0, 4).map(x => `<span class="chip bg-rose-50 text-rose-600">${I_X} ${esc(x)}</span>`).join('')}
+          </div>
           <div class="mt-3 flex flex-wrap gap-2">
-            <button data-tailor="${esc(m.id)}" class="px-2.5 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium">Tailor resume</button>
-            <button data-outreach="${esc(m.id)}" class="px-2.5 py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-xs">Outreach</button>
-            <button data-prep="${esc(m.id)}" class="px-2.5 py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-xs">Interview prep</button>
-            <a href="${esc(m.url)}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded border border-slate-700 text-xs hover:bg-slate-800">Open posting</a>
+            <button data-open="${esc(m.id)}" class="btn btn-primary !py-1.5">${m.has_resume ? 'Open application' : 'Prepare application'}</button>
+            ${!m.stage ? `<button data-save="${esc(m.id)}" class="btn btn-ghost !py-1.5">Save for later</button>` : ''}
+            <a href="${esc(m.url)}" target="_blank" rel="noopener" class="btn btn-ghost !py-1.5">View job ${I_EXT}</a>
           </div>
         </div>
-      </div></div>`;
-  }).join('') : '<div class="text-sm text-slate-500">Nothing scored yet — run step 4.</div>';
+      </div>
+    </div>`).join('');
+  $$('#jobList [data-open]').forEach(b => b.onclick = () => openJob(b.dataset.open));
+  $$('#jobList [data-save]').forEach(b => b.onclick = async () => {
+    await api('/api/save/' + enc(b.dataset.save), { method: 'POST' }); toast('Saved to My applications'); loadJobs(); refresh();
+  });
+}
 
-  bind('[data-tailor]', 'tailor', 'Tailored resume', renderResume);
-  bind('[data-outreach]', 'outreach', 'Outreach pack', renderOutreach);
-  bind('[data-prep]', 'prep', 'Interview prep', renderPrep);
+async function renderNoJobs() {
+  let html = '';
+  if (!S.jobs_scored) {
+    html = `<div class="card p-8 text-center"><div class="text-lg font-semibold text-slate-900">No jobs scored yet</div>
+      <p class="text-slate-500 text-sm mt-1">Click <b>Find new jobs</b>. It takes 2–4 minutes and costs about ₹10–15.</p></div>`;
+  } else {
+    html = `<div class="card p-6"><div class="font-semibold text-slate-900">Nothing in this list</div>
+      <p class="text-slate-500 text-sm mt-1">Try <b>All scored</b>, or widen your preferences.</p><div id="diag" class="mt-4 text-sm"></div></div>`;
+  }
+  $('#jobList').innerHTML = html;
+  if (S.jobs_total && S.preferences_set) {
+    try {
+      const d = await api('/api/diagnostics');
+      const el = $('#diag'); if (!el) return;
+      el.innerHTML = `<div class="text-slate-600">Of <b>${d.total.toLocaleString('en-IN')}</b> openings not yet scored, <b>${d.kept}</b> fit your preferences.</div>
+        ${d.advice.map(a => `<div class="mt-3 rounded-lg bg-amber-50 border border-amber-200 p-3"><div class="text-amber-900">${esc(a.problem)}</div>
+          <div class="text-amber-700 mt-1">${esc(a.fix)}</div></div>`).join('')}
+        <button class="btn btn-soft mt-3" onclick="goTo('profile','#secPrefs')">Change preferences</button>`;
+    } catch {}
+  }
 }
-function bind(sel, endpoint, title, renderer) {
-  document.querySelectorAll(sel).forEach(b => b.onclick = async () => {
-    const id = b.getAttribute(`data-${endpoint === 'tailor' ? 'tailor' : endpoint}`);
-    const t = await runTask(api(`/api/${endpoint}/${encodeURIComponent(id)}`, { method: 'POST' }));
-    if (t.state === 'done') openDrawer(title, renderer(t.result));
+
+/* ---- the application drawer ---- */
+let OPEN_ID = null;
+async function openJob(id) {
+  OPEN_ID = id;
+  const a = await api('/api/application/' + enc(id));
+  $('#dScore').innerHTML = scoreBadge(a.score?.score, true);
+  $('#dTitle').textContent = a.job.title;
+  $('#dSub').textContent = `${a.job.company} · ${a.job.location || 'Location not stated'}${a.stage ? ' · ' + (STAGE_LABEL[a.stage] || a.stage) : ''}`;
+  $('#drawer').classList.remove('hidden');
+  renderDrawer(a);
+}
+function closeDrawer() { $('#drawer').classList.add('hidden'); OPEN_ID = null; if (VIEW === 'jobs') loadJobs(); if (VIEW === 'tracker') loadTracker(); }
+$('#drawerClose').onclick = $('#drawerBg').onclick = closeDrawer;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && OPEN_ID) closeDrawer(); });
+
+const block = (title, text, note) => `
+  <div class="card p-4">
+    <div class="flex items-center gap-2"><div class="text-sm font-semibold text-slate-900">${title}</div>
+      <button class="ml-auto btn btn-ghost !py-1 !px-2.5 !text-xs" data-copy>Copy</button></div>
+    ${note ? `<div class="text-xs text-slate-400 mt-0.5">${note}</div>` : ''}
+    <div class="mt-2 text-sm text-slate-700 whitespace-pre-wrap" data-text>${esc(text)}</div>
+  </div>`;
+
+function resumeText(r) {
+  return [r.headline, '', r.summary, '', ...r.bullets.map(b => '• ' + b.text), '', 'Skills: ' + r.skills_line.join(', ')].join('\n');
+}
+
+function renderDrawer(a) {
+  const steps = [];
+  if (a.score) steps.push(`<div class="card p-4"><div class="text-sm font-semibold text-slate-900">Why this job fits</div>
+    <p class="text-sm text-slate-600 mt-1">${esc(a.score.reasoning)}</p>
+    ${a.score.missing.length ? `<div class="text-xs text-rose-600 mt-2">You may be asked about: ${a.score.missing.map(esc).join(', ')}</div>` : ''}</div>`);
+
+  if (!a.resume) {
+    steps.push(`<div class="card p-6 text-center">
+      <div class="font-semibold text-slate-900">Get this application ready</div>
+      <p class="text-sm text-slate-500 mt-1">The AI rewrites your resume for this exact job, writes a cover letter and a short message for the recruiter. About ₹10. Takes a minute.</p>
+      <button id="btnPrepare" class="btn btn-primary mt-4">Prepare my application</button></div>`);
+  } else {
+    const r = a.resume, o = a.outreach;
+    steps.push(`<div class="text-xs uppercase tracking-wider text-slate-400 font-semibold pt-2">Step 1 · Update your resume</div>`);
+    steps.push(block('Resume for this job', resumeText(r), 'Paste these into your resume before applying. Every line comes from your real achievements.'));
+    if (o) {
+      steps.push(`<div class="text-xs uppercase tracking-wider text-slate-400 font-semibold pt-2">Step 2 · Apply</div>`);
+      steps.push(block('Cover letter', o.cover_letter, 'Paste into the application form if it asks.'));
+      if (Object.keys(a.prefill).length) steps.push(`<div class="card p-4"><div class="text-sm font-semibold text-slate-900">Answers for the form</div>
+        <dl class="mt-2 grid grid-cols-[auto,1fr] gap-x-4 gap-y-1 text-sm">${Object.entries(a.prefill).map(([k, v]) =>
+          `<dt class="text-slate-400">${esc(k)}</dt><dd class="text-slate-700">${esc(v)}</dd>`).join('')}</dl></div>`);
+      steps.push(`<div class="text-xs uppercase tracking-wider text-slate-400 font-semibold pt-2">Step 3 · Message a real person (gets more replies than applying alone)</div>`);
+      steps.push(block('LinkedIn message to the recruiter', o.recruiter_dm, `${o.recruiter_dm.length} characters. Find the recruiter on LinkedIn: search "${esc(a.job.company)} recruiter".`));
+      steps.push(block('Email to the hiring manager', `Subject: ${o.hm_email_subject}\n\n${o.hm_email}`));
+      steps.push(block('Follow-up, if no reply in a week', o.followup_message));
+    } else {
+      steps.push(`<button id="btnOutreach" class="btn btn-soft">Write cover letter and messages</button>`);
+    }
+    steps.push(`<div class="text-xs uppercase tracking-wider text-slate-400 font-semibold pt-2">When they call you</div>`);
+    if (a.prep) {
+      const p = a.prep;
+      steps.push(`<div class="card p-4 space-y-3 text-sm">
+        <div><div class="font-semibold text-rose-700">Where you may get caught out</div>
+          <ul class="mt-1 space-y-1 text-slate-700">${p.weak_spots.map(w => `<li>• ${esc(w)}</li>`).join('')}</ul></div>
+        <div><div class="font-semibold text-slate-900">Likely questions</div>
+          ${p.likely_questions.map(q => `<details class="mt-2 rounded-lg bg-slate-50 p-2"><summary class="cursor-pointer text-slate-800">${esc(q.question)}</summary>
+            <div class="text-xs text-slate-500 mt-1">They are really checking: ${esc(q.why_asked)}</div>
+            <div class="text-slate-600 mt-1">${esc(q.answer_outline)}</div></details>`).join('')}</div>
+        <div><div class="font-semibold text-slate-900">Your stories (STAR)</div>
+          ${p.star_stories.map(s => `<div class="mt-2 rounded-lg bg-slate-50 p-2"><div class="text-slate-800 font-medium">${esc(s.title)}</div>
+            <div class="text-xs text-slate-600 mt-1"><b>Situation:</b> ${esc(s.situation)}<br><b>Task:</b> ${esc(s.task)}<br><b>Action:</b> ${esc(s.action)}<br><b>Result:</b> ${esc(s.result)}</div></div>`).join('')}</div>
+      </div>`);
+    } else {
+      steps.push(`<button id="btnPrep" class="btn btn-ghost">Prepare me for the interview (about ₹5)</button>`);
+    }
+  }
+  $('#dBody').innerHTML = steps.join('');
+  $$('#dBody [data-copy]').forEach(b => b.onclick = () => copy(b.closest('.card').querySelector('[data-text]').textContent));
+
+  const reopen = (t) => { if (t.state === 'done' && OPEN_ID) openJob(OPEN_ID); };
+  $('#btnPrepare')?.addEventListener('click', async () => reopen(await runTask(api('/api/prepare/' + enc(a.job.id), { method: 'POST' }))));
+  $('#btnOutreach')?.addEventListener('click', async () => reopen(await runTask(api('/api/outreach/' + enc(a.job.id), { method: 'POST' }))));
+  $('#btnPrep')?.addEventListener('click', async () => reopen(await runTask(api('/api/prep/' + enc(a.job.id), { method: 'POST' }))));
+
+  const applied = a.stage && !['shortlisted', 'tailored'].includes(a.stage);
+  $('#dFooter').innerHTML = `
+    <a href="${esc(a.job.url)}" target="_blank" rel="noopener" class="btn btn-primary">Open job and apply ${I_EXT}</a>
+    ${applied ? `<span class="chip bg-emerald-50 text-emerald-700 !text-sm">${I_CHECK} ${esc(STAGE_LABEL[a.stage])}</span>`
+              : `<button id="btnApplied" class="btn btn-green">I have applied</button>`}
+    ${!a.stage ? `<button id="btnSaveD" class="btn btn-ghost">Save for later</button>` : ''}`;
+  $('#btnApplied')?.addEventListener('click', async () => {
+    await api('/api/applied/' + enc(a.job.id), { method: 'POST' }); toast('Marked as applied. Reminder to follow up in 6 days.'); refresh(); openJob(a.job.id);
+  });
+  $('#btnSaveD')?.addEventListener('click', async () => {
+    await api('/api/save/' + enc(a.job.id), { method: 'POST' }); toast('Saved'); refresh(); openJob(a.job.id);
   });
 }
-$('#minScore').onchange = loadMatches;
-$('#btnShortlist').onclick = async () => {
-  const r = await api('/api/shortlist', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ min_score: 70, limit: 10 })
+
+/* ============================== tracker ============================== */
+const COLUMNS = [
+  { title: 'Saved', stages: ['shortlisted'], hint: 'Prepare these next' },
+  { title: 'Ready to apply', stages: ['tailored'], hint: 'Resume done, go apply' },
+  { title: 'Applied', stages: ['applied'], hint: 'Waiting to hear back' },
+  { title: 'Interviewing', stages: ['screen', 'interview', 'onsite'], hint: '' },
+  { title: 'Offers', stages: ['offer', 'accepted'], hint: '' },
+  { title: 'Closed', stages: ['rejected', 'ghosted', 'withdrawn'], hint: '' },
+];
+async function loadTracker() {
+  const p = await api('/api/pipeline');
+  $('#rates').innerHTML = p.rates.callback_rate_pct !== null && p.rates.callback_rate_pct !== undefined
+    ? `Reply rate so far: <b class="text-slate-900">${p.rates.callback_rate_pct}%</b> of applications got a call.`
+    : (p.applications.length ? `Apply to 10+ jobs to see your reply rate.` : '');
+  if (!p.applications.length) {
+    $('#board').innerHTML = `<div class="card p-8 text-center md:col-span-2 xl:col-span-3"><div class="font-semibold text-slate-900">Nothing here yet</div>
+      <p class="text-sm text-slate-500 mt-1">Save or prepare a job from the Jobs page and it will show up here.</p>
+      <button class="btn btn-primary mt-4" onclick="show('jobs')">Go to jobs</button></div>`;
+    return;
+  }
+  $('#board').innerHTML = COLUMNS.map(col => {
+    const items = p.applications.filter(a => col.stages.includes(a.stage));
+    return `<div class="rounded-2xl bg-slate-100/70 p-3">
+      <div class="flex items-baseline gap-2 px-1"><div class="font-semibold text-slate-800 text-sm">${col.title}</div>
+        <div class="text-xs text-slate-400">${items.length}</div><div class="ml-auto text-xs text-slate-400">${col.hint}</div></div>
+      <div class="mt-2 space-y-2">${items.map(a => {
+        const moves = p.moves[a.stage] || [];
+        const follow = p.needs_followup.includes(a.id), ghost = p.ghosts.includes(a.id);
+        return `<div class="card p-3">
+          <div class="flex gap-3"><div class="text-sm font-bold ${a.score >= 70 ? 'text-emerald-600' : 'text-slate-400'} w-7">${a.score ?? '–'}</div>
+          <div class="min-w-0 flex-1"><button data-open="${esc(a.id)}" class="text-sm font-medium text-slate-900 hover:text-indigo-700 text-left">${esc(a.title)}</button>
+            <div class="text-xs text-slate-500">${esc(a.company)} · ${esc(STAGE_LABEL[a.stage])} ${a.days} day${a.days === 1 ? '' : 's'}</div>
+            ${follow ? '<div class="mt-1 chip bg-amber-100 text-amber-800">Time to follow up</div>' : ''}
+            ${ghost ? '<div class="mt-1 chip bg-rose-100 text-rose-700">Probably no reply coming</div>' : ''}
+            ${moves.length ? `<select data-move="${esc(a.id)}" class="mt-2 w-full text-xs input !py-1.5">
+              <option value="">Update status…</option>${moves.map(m => `<option value="${m}">${MOVE_LABEL[m] || m}</option>`).join('')}</select>` : ''}
+          </div></div></div>`;
+      }).join('') || '<div class="text-xs text-slate-400 px-1 py-2">Empty</div>'}</div></div>`;
+  }).join('');
+  $$('#board [data-open]').forEach(b => b.onclick = () => openJob(b.dataset.open));
+  $$('#board [data-move]').forEach(sel => sel.onchange = async () => {
+    if (!sel.value) return;
+    try { await api('/api/stage/' + enc(sel.dataset.move), { json: { to: sel.value } }); toast('Updated'); }
+    catch (e) { toast(e.message, 4000); }
+    loadTracker(); refresh();
   });
-  alert(`${r.added} job(s) added to your pipeline.`);
-  loadMatches(); refresh();
+}
+
+/* ============================== settings ============================== */
+async function loadSettings() {
+  const s = S || await api('/api/state');
+  $('#keyBadge').className = 'chip ' + (s.api_key_set ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800');
+  $('#keyBadge').textContent = s.api_key_set ? (s.provider === 'openai' ? 'Saved' : `Using ${s.provider}`) : 'Not added yet';
+  $('#mCheap').value = s.models.cheap; $('#mSmart').value = s.models.smart; $('#spendLimit').value = s.spend.limit;
+  const c = await api('/api/spend');
+  $('#costBox').innerHTML = `<div class="text-2xl font-bold text-slate-900">${money(c.total)} <span class="text-sm font-normal text-slate-400">($${c.total.toFixed(2)} of $${c.limit.toFixed(0)} limit)</span></div>
+    <div class="mt-2 h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ${c.total / c.limit > .8 ? 'bg-rose-500' : 'bg-emerald-500'}" style="width:${Math.min(100, c.total / c.limit * 100)}%"></div></div>
+    ${c.by_agent.length ? `<table class="mt-4 w-full text-sm"><thead class="text-xs text-slate-400 text-left"><tr><th class="py-1 font-medium">What</th><th class="font-medium">Times</th><th class="font-medium text-right">Cost</th></tr></thead>
+      <tbody>${c.by_agent.map(r => `<tr class="border-t border-slate-100"><td class="py-1.5 text-slate-700">${esc(r.agent.replace(/_/g, ' '))}</td><td class="text-slate-500">${r.calls}</td><td class="text-right text-slate-700">${money(r.cost)}</td></tr>`).join('')}</tbody></table>`
+      : '<div class="text-sm text-slate-400 mt-3">Nothing spent yet.</div>'}
+    <div class="text-xs text-slate-400 mt-3">Rupee amounts are approximate (1 USD ≈ ₹${USD_TO_INR}).</div>`;
+}
+$('#btnSaveKey').onclick = async () => {
+  try { await api('/api/settings/key', { json: { api_key: $('#apiKey').value.trim() } }); $('#apiKey').value = ''; toast('Key saved'); await refresh(); loadSettings(); }
+  catch (e) { toast(e.message, 4000); }
+};
+$('#btnSaveModels').onclick = async () => {
+  try { await api('/api/settings/models', { json: { model_cheap: $('#mCheap').value, model_smart: $('#mSmart').value, spend_limit_usd: +$('#spendLimit').value || 20 } });
+    toast('Saved'); await refresh(); loadSettings(); }
+  catch (e) { toast(e.message, 4000); }
 };
 
-/* ---------- renderers ---------- */
-function renderResume(r) {
-  const v = r.violations || [], res = r.resume;
-  return `
-  ${v.length ? `<div class="rounded border border-rose-900 bg-rose-950/40 p-3">
-      <div class="text-rose-300 font-medium">Fabrication check failed — ${v.length} issue(s)</div>
-      <ul class="mt-2 space-y-1 text-rose-200/80 text-xs">${v.map(x => `<li>• ${esc(x)}</li>`).join('')}</ul>
-      <div class="text-xs text-rose-200/60 mt-2">Do not send this as-is. Either the model invented something,
-      or your brag document is missing the achievement it drew on.</div></div>`
-    : `<div class="rounded border border-emerald-900 bg-emerald-950/30 p-3 text-emerald-300 text-xs">
-       Fabrication check passed — every bullet traces to a real achievement.</div>`}
-  <div class="text-white font-medium">${esc(res.headline)}</div>
-  <p class="text-slate-400">${esc(res.summary)}</p>
-  <ul class="space-y-2">${res.bullets.map(b => `<li>
-      <div class="text-slate-200">• ${esc(b.text)}</div>
-      <div class="text-xs text-slate-600 ml-3">from: ${esc(b.source_achievement)}</div></li>`).join('')}</ul>
-  <div class="text-xs text-slate-500">Skills: ${res.skills_line.map(esc).join(', ')}</div>
-  ${res.omitted_and_why?.length ? `<div class="text-xs text-slate-500">
-     <div class="font-medium text-slate-400 mb-1">Deliberately omitted</div>
-     ${res.omitted_and_why.map(o => `<div>• ${esc(o)}</div>`).join('')}</div>` : ''}`;
-}
-function renderOutreach(p) {
-  const block = (t, b) => `<div><div class="text-xs uppercase tracking-wide text-slate-500 mb-1">${t}</div>
-    <div class="rounded bg-slate-950/60 border border-slate-800 p-3 whitespace-pre-wrap text-slate-300">${esc(b)}</div></div>`;
-  return block('Cover letter', p.cover_letter) + block(`Recruiter DM (${p.recruiter_dm.length} chars)`, p.recruiter_dm)
-    + block('Hiring manager email — ' + p.hm_email_subject, p.hm_email)
-    + block('Follow-up (after 5–7 days of silence)', p.followup_message);
-}
-function renderPrep(b) {
-  return `
-  <div><div class="text-xs uppercase tracking-wide text-rose-400 mb-1">Where you will get caught out</div>
-    <ul class="space-y-1 text-slate-300">${b.weak_spots.map(w => `<li>• ${esc(w)}</li>`).join('')}</ul></div>
-  <div><div class="text-xs uppercase tracking-wide text-slate-500 mb-1">Likely questions</div>
-    ${b.likely_questions.map(q => `<div class="mb-3">
-      <div class="text-slate-200">${esc(q.question)} <span class="text-xs text-slate-600">[${esc(q.kind)}]</span></div>
-      <div class="text-xs text-slate-500 mt-0.5">Really testing: ${esc(q.why_asked)}</div>
-      <div class="text-xs text-slate-400 mt-1">${esc(q.answer_outline)}</div></div>`).join('')}</div>
-  <div><div class="text-xs uppercase tracking-wide text-slate-500 mb-1">Your STAR stories</div>
-    ${b.star_stories.map(s => `<div class="mb-2 rounded bg-slate-950/60 border border-slate-800 p-3">
-      <div class="text-slate-200">${esc(s.title)}</div>
-      <div class="text-xs text-slate-400 mt-1">S: ${esc(s.situation)}<br>T: ${esc(s.task)}<br>A: ${esc(s.action)}<br>R: ${esc(s.result)}</div>
-      </div>`).join('')}</div>`;
-}
-
-/* ---------- pipeline ---------- */
-async function loadPipeline() {
-  const p = await api('/api/pipeline');
-  $('#funnelRow').innerHTML = Object.entries(p.funnel).filter(([, v]) => v).map(([k, v]) =>
-    `<div class="px-3 py-2 rounded bg-slate-900 border border-slate-800">
-       <div class="text-lg font-semibold text-white">${v}</div>
-       <div class="text-xs text-slate-500">${esc(k)}</div></div>`).join('')
-    || '<div class="text-sm text-slate-500">Pipeline is empty — shortlist some matches.</div>';
-
-  $('#ratesBox').innerHTML = p.rates.callback_rate_pct !== null
-    ? `Callback rate: <b class="text-white">${p.rates.callback_rate_pct}%</b>`
-    : `<span class="text-slate-500">${p.rates.applied_total} applications — a rate needs 10+ before it means anything.</span>`;
-
-  const stages = p.stages;
-  $('#appList').innerHTML = p.applications.map(a => `
-    <div class="rounded-lg border border-slate-800 bg-slate-900/40 p-3 flex items-center gap-3">
-      <div class="text-sm text-slate-500 w-8 text-right">${a.score ?? '—'}</div>
-      <div class="flex-1 min-w-0">
-        <div class="text-sm text-white truncate">${esc(a.title)}</div>
-        <div class="text-xs text-slate-500">${esc(a.company)} · ${a.days}d in ${esc(a.stage)}
-          ${p.needs_followup.includes(a.id) ? '<span class="text-amber-400">· follow up</span>' : ''}
-          ${p.ghosts.includes(a.id) ? '<span class="text-rose-400">· likely ghosted</span>' : ''}</div>
-      </div>
-      <select data-stage="${esc(a.id)}" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs">
-        ${stages.map(s => `<option ${s === a.stage ? 'selected' : ''}>${s}</option>`).join('')}
-      </select>
-    </div>`).join('');
-
-  document.querySelectorAll('[data-stage]').forEach(sel => sel.onchange = async () => {
-    try {
-      await api('/api/stage/' + encodeURIComponent(sel.dataset.stage), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: sel.value })
-      });
-    } catch (e) { alert(e.message); }
-    loadPipeline(); refresh();
-  });
-}
-
-/* ---------- cost ---------- */
-async function loadCost() {
-  const c = await api('/api/spend');
-  $('#costBox').innerHTML = `
-    <div class="text-2xl font-semibold text-white">$${c.total.toFixed(4)}
-      <span class="text-sm text-slate-500 font-normal">of $${c.limit.toFixed(2)} limit</span></div>
-    ${c.by_agent.length ? `<table class="mt-4 w-full text-sm">
-      <thead class="text-xs text-slate-500"><tr class="text-left">
-        <th class="py-1">agent</th><th>model</th><th class="text-right">calls</th>
-        <th class="text-right">in</th><th class="text-right">out</th><th class="text-right">cost</th></tr></thead>
-      <tbody>${c.by_agent.map(r => `<tr class="border-t border-slate-800">
-        <td class="py-1.5 text-slate-300">${esc(r.agent)}</td><td class="text-slate-500">${esc(r.model)}</td>
-        <td class="text-right">${r.calls}</td><td class="text-right text-slate-500">${r.tin.toLocaleString()}</td>
-        <td class="text-right text-slate-500">${r.tout.toLocaleString()}</td>
-        <td class="text-right text-slate-200">$${r.cost.toFixed(4)}</td></tr>`).join('')}</tbody></table>`
-      : '<div class="text-sm text-slate-500 mt-2">No API calls yet.</div>'}`;
-}
-
-/* ---------- drawer ---------- */
-function openDrawer(title, html) {
-  $('#drawerTitle').textContent = title;
-  $('#drawerBody').innerHTML = html;
-  $('#drawer').classList.remove('hidden');
-}
-$('#drawerClose').onclick = $('#drawerBg').onclick = () => $('#drawer').classList.add('hidden');
-
-showTab('setup');
-refresh();
+/* ============================== boot ============================== */
+refresh().then(() => show((location.hash || '#home').slice(1).split('?')[0] || 'home')).catch(e => {
+  $('#nextLabel').textContent = 'Could not reach the app';
+  $('#nextWhy').textContent = e.message;
+});
 </script>
 </body>
 </html>

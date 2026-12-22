@@ -73,7 +73,7 @@ def load_settings() -> Settings:
     return Settings(
         provider=provider,
         api_key=api_key,
-        model_cheap=os.getenv("CODESKATE_MODEL_CHEAP", defaults[0]).strip(),
-        model_smart=os.getenv("CODESKATE_MODEL_SMART", defaults[1]).strip(),
+        model_cheap=os.getenv("CODESKATE_MODEL_CHEAP", "").strip() or defaults[0],
+        model_smart=os.getenv("CODESKATE_MODEL_SMART", "").strip() or defaults[1],
         spend_limit_usd=float(os.getenv("CODESKATE_SPEND_LIMIT_USD", "20.00")),
     )

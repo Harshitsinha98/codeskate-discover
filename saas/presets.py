@@ -81,6 +81,38 @@ JUNIOR_TITLES: tuple[str, ...] = (
 
 PRESETS: tuple[Preset, ...] = (
     Preset(
+        key="ai",
+        name="AI, Automation & Solutions",
+        tagline="Build AI workflows, connect business systems, and roll software out for customers.",
+        examples=(
+            "AI Automation Engineer", "Solutions Engineer",
+            "Implementation Consultant", "Integration Engineer",
+        ),
+        # Deliberately avoids the words "sales", "manager", "lead" and "architect":
+        # targets_for() drops any exclusion whose text appears inside an include
+        # term, so "sales engineer" here would quietly let every sales job back in.
+        title_include=(
+            "ai engineer", "ai automation", "ai solutions", "ai specialist",
+            "ai developer", "applied ai", "genai", "gen ai", "generative ai",
+            " llm ", "prompt engineer", "automation specialist", "workflow automation",
+            "process automation", " rpa ", "solutions engineer", "solution engineer",
+            "solutions consultant", "solution consultant", "technical consultant",
+            "implementation engineer", "implementation consultant",
+            "implementation specialist", "implementation analyst", "onboarding engineer",
+            "integration engineer", "integrations engineer", "integration specialist",
+            "forward deployed", "customer engineer", "customer success engineer",
+            "deployment engineer", "technical solutions", "product specialist",
+            "product operations", "business analyst", "project coordinator",
+            " crm ", " erp ", "zoho", "odoo", "low code", "no code",
+            "power platform", "power automate", "servicenow",
+        ),
+        signals=(
+            "openai", "gpt", "llm", "prompt", "automation", "whatsapp", "integration",
+            "crm", "erp", "supabase", "firebase", "webhook", "zapier", "n8n",
+            "workflow", "multi tenant", "rbac", "implementation",
+        ),
+    ),
+    Preset(
         key="support",
         name="Support & Operations",
         tagline="Keep production running, own incidents, unblock customers.",
