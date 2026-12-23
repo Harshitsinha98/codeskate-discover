@@ -11,3 +11,4 @@ PyYAML>=6.0
 SQLAlchemy>=2.0
 psycopg[binary]>=3.2
 cryptography>=42.0
+fpdf2>=2.7

@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeSkate — your job search assistant</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .chip { display:inline-flex; align-items:center; gap:.35rem; padding:.2rem .6rem; border-radius:999px; font-size:.75rem; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; border-radius:.6rem; font-weight:600; font-size:.875rem; padding:.55rem 1rem; transition:background .15s, opacity .15s; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .btn-primary { background:#4f46e5; color:#fff; } .btn-primary:hover:not(:disabled) { background:#4338ca; }
+  .btn-soft { background:#eef2ff; color:#3730a3; } .btn-soft:hover:not(:disabled) { background:#e0e7ff; }
+  .btn-ghost { background:#fff; color:#334155; border:1px solid #e2e8f0; } .btn-ghost:hover:not(:disabled) { background:#f8fafc; }
+  .btn-green { background:#059669; color:#fff; } .btn-green:hover:not(:disabled) { background:#047857; }
+  .card { background:#fff; border:1px solid #e2e8f0; border-radius:1rem; }
+  .input { width:100%; border:1px solid #cbd5e1; border-radius:.6rem; padding:.55rem .75rem; font-size:.875rem; background:#fff; }
+  .input:focus { outline:2px solid #c7d2fe; border-color:#6366f1; }
+  .navbtn[aria-current="page"] { background:#eef2ff; color:#3730a3; }
+  .fade-in { animation: f .18s ease-out; } @keyframes f { from { opacity:0; transform:translateY(4px) } to { opacity:1; transform:none } }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+<header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center gap-3">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white grid place-items-center font-bold">C</div>
+      <div class="font-semibold text-slate-900">CodeSkate</div>
+    </div>
+    <nav class="ml-4 hidden md:flex gap-1 text-sm">
+      <button class="navbtn px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100" data-view="home">Home</button>
+      <button class="navbtn px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100" data-view="jobs">Jobs <span id="navJobsCount" class="ml-1 text-xs text-slate-400"></span></button>
+      <button class="navbtn px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100" data-view="tracker">My applications</button>
+      <button class="navbtn px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100" data-view="profile">Profile &amp; preferences</button>
+      <button class="navbtn px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100" data-view="settings">Settings</button>
+    </nav>
+    <div class="ml-auto"><div id="creditPill" class="chip bg-slate-100 text-slate-600" title="AI credits left this month"></div></div>
+  </div>
+  <nav class="md:hidden border-t border-slate-100 flex overflow-x-auto text-sm px-2">
+    <button class="navbtn px-3 py-2 whitespace-nowrap text-slate-600" data-view="home">Home</button>
+    <button class="navbtn px-3 py-2 whitespace-nowrap text-slate-600" data-view="jobs">Jobs</button>
+    <button class="navbtn px-3 py-2 whitespace-nowrap text-slate-600" data-view="tracker">Applications</button>
+    <button class="navbtn px-3 py-2 whitespace-nowrap text-slate-600" data-view="profile">Profile</button>
+    <button class="navbtn px-3 py-2 whitespace-nowrap text-slate-600" data-view="settings">Settings</button>
+  </nav>
+</header>
+
+<main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+  <!-- HOME -->
+  <section data-pane="home" class="pane space-y-6">
+    <div>
+      <h1 id="hello" class="text-2xl sm:text-3xl font-bold text-slate-900">Welcome</h1>
+      <p class="text-slate-500 mt-1">Your assistant finds jobs that fit you, rewrites your resume for each one, and keeps track of where you applied.</p>
+    </div>
+    <div class="rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white p-6 sm:p-7 shadow-sm">
+      <div class="text-xs uppercase tracking-wider text-indigo-200 font-semibold">Your next step</div>
+      <div id="nextLabel" class="text-xl sm:text-2xl font-semibold mt-1">Loading…</div>
+      <div id="nextWhy" class="text-indigo-100 mt-1 text-sm"></div>
+      <button id="nextBtn" class="mt-4 btn bg-white text-indigo-700 hover:bg-indigo-50">Start</button>
+    </div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="stats"></div>
+    <div class="card p-5 sm:p-6">
+      <h2 class="font-semibold text-slate-900">How it works</h2>
+      <ol id="steps" class="mt-4 space-y-2"></ol>
+    </div>
+  </section>
+
+  <!-- JOBS -->
+  <section data-pane="jobs" class="pane hidden space-y-5">
+    <div class="flex flex-wrap items-end gap-3">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Jobs for you</h1>
+        <p class="text-slate-500 text-sm mt-1">Each job is scored out of 100 against your resume, with the reason written out.</p>
+      </div>
+      <div class="ml-auto"><button id="btnFindJobs" class="btn btn-primary">Find new jobs</button></div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="inline-flex bg-white border border-slate-200 rounded-xl p-1 text-sm" id="jobFilter">
+        <button data-f="strong" class="px-3 py-1.5 rounded-lg">Strong (70+)</button>
+        <button data-f="possible" class="px-3 py-1.5 rounded-lg">Worth a look (55–69)</button>
+        <button data-f="all" class="px-3 py-1.5 rounded-lg">All scored</button>
+      </div>
+      <label class="text-sm text-slate-500 flex items-center gap-2 ml-1">
+        <input type="checkbox" id="hideActed" class="rounded"> Hide jobs I already saved or applied to
+      </label>
+    </div>
+    <div id="jobList" class="space-y-3"></div>
+  </section>
+
+  <!-- TRACKER -->
+  <section data-pane="tracker" class="pane hidden space-y-5">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">My applications</h1>
+      <p class="text-slate-500 text-sm mt-1">Move a job along when something happens. You will be reminded to follow up when it goes quiet.</p>
+    </div>
+    <div id="rates" class="text-sm text-slate-500"></div>
+    <div id="board" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+  </section>
+
+  <!-- PROFILE -->
+  <section data-pane="profile" class="pane hidden space-y-6">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">Profile &amp; preferences</h1>
+      <p class="text-slate-500 text-sm mt-1">The AI only uses what you give it here. It never invents experience.</p>
+    </div>
+
+    <div class="card p-5 sm:p-6" id="secResume">
+      <div class="flex items-center gap-2">
+        <span class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 grid place-items-center text-sm font-bold">1</span>
+        <h2 class="font-semibold text-slate-900">Your resume</h2>
+      </div>
+      <label id="dropzone" class="mt-4 block border-2 border-dashed border-slate-300 rounded-xl p-6 text-center cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/40 transition">
+        <input id="fileInput" type="file" multiple accept=".pdf,.md,.txt" class="hidden">
+        <div class="text-slate-700 font-medium">Tap to upload, or drop your resume here</div>
+        <div class="text-xs text-slate-400 mt-1">PDF, .txt or .md, up to 2 MB. A scanned image PDF will not work.</div>
+      </label>
+      <div id="fileList" class="mt-3 flex flex-wrap gap-2"></div>
+    </div>
+
+    <div class="card p-5 sm:p-6" id="secAchievements">
+      <div class="flex items-center gap-2">
+        <span class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 grid place-items-center text-sm font-bold">2</span>
+        <h2 class="font-semibold text-slate-900">Your achievements <span class="text-xs font-normal text-slate-400">(strongly recommended)</span></h2>
+      </div>
+      <p class="text-sm text-slate-500 mt-2">Tailored resumes are built only from these, so a vague list gives a vague resume. One per line, with a number where you can.</p>
+      <textarea id="achText" rows="7" class="input mt-3 mono text-xs" placeholder="- Led a 20-person service desk shift; kept SLA above 95% across ~150 tickets/day
+- Built a multi-tenant CRM with role-based access, WhatsApp Business API and billing
+- Built a clinic booking system with WhatsApp reminders on Cloudflare Workers
+- Built an AI phone agent that answers calls in Hindi and English (Whisper + GPT + TTS)"></textarea>
+      <button id="btnSaveAch" class="btn btn-soft mt-3">Save achievements</button>
+    </div>
+
+    <div class="card p-5 sm:p-6" id="secRead">
+      <div class="flex items-center gap-2">
+        <span class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 grid place-items-center text-sm font-bold">3</span>
+        <h2 class="font-semibold text-slate-900">Let the AI read it</h2>
+      </div>
+      <p class="text-sm text-slate-500 mt-2">Pulls out your skills and checks which ones you can prove. Run it again whenever you change the files above.</p>
+      <button id="btnProfile" class="btn btn-primary mt-3">Read my resume</button>
+      <div id="profileBox" class="mt-4"></div>
+    </div>
+
+    <div class="card p-5 sm:p-6" id="secPrefs">
+      <div class="flex items-center gap-2">
+        <span class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 grid place-items-center text-sm font-bold">4</span>
+        <h2 class="font-semibold text-slate-900">What job do you want?</h2>
+      </div>
+      <p class="text-sm text-slate-500 mt-2">Pick up to 4 kinds of role. Fewer choices give a cleaner list.</p>
+      <div id="roleCards" class="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      <div class="mt-6">
+        <div class="text-sm font-medium text-slate-700">Where?</div>
+        <div id="cityChips" class="mt-2 flex flex-wrap gap-2"></div>
+        <label class="mt-3 inline-flex items-center gap-2 text-sm text-slate-600">
+          <input type="checkbox" id="remoteOk" class="rounded" checked> Include remote jobs open to India
+        </label>
+      </div>
+      <div class="mt-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <label class="text-sm"><span class="font-medium text-slate-700">Years of experience</span>
+          <input id="years" type="number" step="0.1" min="0" max="50" class="input mt-1"></label>
+        <label class="text-sm"><span class="font-medium text-slate-700">Minimum salary (LPA)</span>
+          <input id="minSalary" type="number" step="0.5" min="0" max="500" class="input mt-1" placeholder="e.g. 8"></label>
+        <label class="text-sm"><span class="font-medium text-slate-700">Notice period</span>
+          <input id="notice" type="text" class="input mt-1" placeholder="e.g. 90 days, buyout possible"></label>
+        <label class="text-sm"><span class="font-medium text-slate-700">Current role</span>
+          <input id="currentRole" type="text" class="input mt-1" placeholder="e.g. Service Desk Team Lead"></label>
+      </div>
+      <label class="block mt-4 text-sm"><span class="font-medium text-slate-700">Words to avoid in job titles</span>
+        <span class="text-slate-400"> (comma separated, optional)</span>
+        <input id="avoid" type="text" class="input mt-1" placeholder="e.g. night shift, voice process"></label>
+      <div class="mt-5 flex items-center gap-3">
+        <button id="btnSavePrefs" class="btn btn-primary">Save preferences</button>
+        <span id="prefsSaved" class="text-sm text-emerald-600 hidden">Saved</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section data-pane="settings" class="pane hidden space-y-6 max-w-3xl">
+    <h1 class="text-2xl font-bold text-slate-900">Settings</h1>
+    <div class="card p-5 sm:p-6">
+      <div class="flex items-center gap-2">
+        <h2 class="font-semibold text-slate-900">OpenAI key</h2>
+        <span id="keyBadge" class="chip"></span>
+      </div>
+      <p class="text-sm text-slate-500 mt-2">The key lives on the server, not in this page. To add or change it: Vercel → this project →
+        <b>Settings → Environment Variables</b> → <span class="mono">OPENAI_API_KEY</span>, then <b>Redeploy</b>.</p>
+    </div>
+    <div class="card p-5 sm:p-6">
+      <h2 class="font-semibold text-slate-900">AI credits this month</h2>
+      <p class="text-sm text-slate-500 mt-1">One credit is one AI call. Scoring a job uses 1, preparing an application uses 2. Searching for jobs is free. The monthly cap keeps your OpenAI bill small.</p>
+      <div id="creditBox" class="mt-3"></div>
+    </div>
+    <div class="card p-5 sm:p-6">
+      <h2 class="font-semibold text-slate-900">Sign out</h2>
+      <p class="text-sm text-slate-500 mt-1">Sign out on this device. Your data stays saved.</p>
+      <button id="btnLogout" class="btn btn-ghost mt-3">Sign out</button>
+    </div>
+  </section>
+</main>
+
+<!-- job drawer -->
+<div id="drawer" class="hidden fixed inset-0 z-40">
+  <div id="drawerBg" class="absolute inset-0 bg-slate-900/40"></div>
+  <aside class="absolute right-0 top-0 h-full w-full max-w-2xl bg-slate-50 shadow-xl flex flex-col fade-in">
+    <div class="bg-white border-b border-slate-200 px-5 py-4 flex items-start gap-3">
+      <div id="dScore"></div>
+      <div class="min-w-0 flex-1">
+        <div id="dTitle" class="font-semibold text-slate-900 leading-snug"></div>
+        <div id="dSub" class="text-sm text-slate-500"></div>
+      </div>
+      <button id="drawerClose" class="text-slate-400 hover:text-slate-700 text-2xl leading-none" aria-label="Close">&times;</button>
+    </div>
+    <div id="dBody" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
+    <div class="bg-white border-t border-slate-200 px-5 py-3 flex flex-wrap gap-2" id="dFooter"></div>
+  </aside>
+</div>
+
+<!-- task progress -->
+<div id="task" class="hidden fixed bottom-4 right-4 left-4 sm:left-auto sm:w-[26rem] z-50 card shadow-lg p-4 fade-in">
+  <div class="flex items-center gap-2">
+    <div id="taskDot" class="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse"></div>
+    <div id="taskLabel" class="font-medium text-slate-900 text-sm"></div>
+    <button id="taskClose" class="ml-auto text-slate-400 hover:text-slate-700 text-sm">Hide</button>
+  </div>
+  <div class="mt-3 h-2 bg-slate-100 rounded-full overflow-hidden"><div id="taskBar" class="h-full bg-indigo-500 transition-all" style="width:0%"></div></div>
+  <div id="taskLine" class="mt-2 text-xs text-slate-500 truncate"></div>
+  <div id="taskHint" class="mt-1 text-[11px] text-slate-400">Keep this page open until it finishes.</div>
+  <div id="taskError" class="hidden mt-2 text-sm text-rose-600"></div>
+  <details class="mt-2"><summary class="text-xs text-slate-400 cursor-pointer">Details</summary>
+    <pre id="taskLog" class="mono mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-[11px] text-slate-500"></pre></details>
+</div>
+
+<div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm shadow-lg"></div>
+
+<script>
+/* ---------------- helpers ---------------- */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const enc = (id) => String(id).split('/').map(encodeURIComponent).join('/');
+const svg = (d, cls = 'w-3 h-3') => `<svg viewBox="0 0 20 20" class="${cls} inline-block" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I_CHECK = svg('<path d="M4 10.5l4 4 8-9"/>');
+const I_X = svg('<path d="M5 5l10 10M15 5L5 15"/>');
+const I_EXT = svg('<path d="M8 4H4v12h12v-4M11 3h6v6M17 3l-8 8"/>', 'w-3.5 h-3.5');
+const I_FILE = svg('<path d="M5 2h7l4 4v12H5zM12 2v4h4"/>', 'w-3.5 h-3.5');
+
+const I_DL = svg('<path d="M10 3v10M6 9l4 4 4-4M4 17h12"/>', 'w-4 h-4');
+function fullResumeCard(full, id) {
+  if (!full) return `<div class="card p-5 border-indigo-200 bg-indigo-50/40">
+    <div class="font-semibold text-slate-900">Full resume for this job (PDF)</div>
+    <p class="text-sm text-slate-600 mt-1">The AI rewrites your whole resume for this job description: headline, summary, skills, every role, projects and education, using the job's own keywords. You get a ready-to-upload PDF. Nothing is invented.</p>
+    <button id="btnFull" class="btn btn-primary mt-3">${I_DL} Create my PDF resume</button></div>`;
+  const probs = full._problems || [];
+  return `<div class="card p-5 border-emerald-200 bg-emerald-50/40">
+    <div class="flex flex-wrap items-center gap-2"><div class="font-semibold text-slate-900">Your resume for this job is ready</div></div>
+    <p class="text-sm text-slate-600 mt-1">${esc(full.headline || '')}</p>
+    ${(full.jd_keywords_used || []).length ? `<div class="text-xs text-slate-500 mt-2">Job keywords used: ${full.jd_keywords_used.slice(0, 12).map(esc).join(', ')}</div>` : ''}
+    ${probs.length ? `<div class="mt-3 text-sm rounded-lg bg-amber-50 border border-amber-200 p-3 text-amber-900"><b>Check before sending:</b>
+      <ul class="mt-1 list-disc ml-5">${probs.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+    ${(full.left_out || []).length ? `<div class="text-xs text-slate-500 mt-2">Left out because your documents do not show it: ${full.left_out.map(esc).join(', ')}</div>` : ''}
+    <div class="mt-3 flex flex-wrap gap-2">
+      <a href="/api/resume-pdf/${enc(id)}" target="_blank" rel="noopener" class="btn btn-green">${I_DL} Download PDF</a>
+      <button id="btnFull" class="btn btn-ghost">Write it again</button></div></div>`;
+}
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+async function api(path, opts = {}) {
+  if (opts.json !== undefined) {
+    opts = { ...opts, method: opts.method || 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(opts.json) };
+  }
+  const r = await fetch(path, { credentials: 'same-origin', ...opts });
+  if (r.status === 401) { location.href = '/signin'; throw new Error('Please sign in'); }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const d = body.detail;
+    throw new Error(Array.isArray(d) ? d.map(x => x.msg).join('; ') : (d || `Request failed (${r.status})`));
+  }
+  return body;
+}
+function toast(msg, ms = 2400) {
+  const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), ms);
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast('Copied'); }
+  catch { toast('Could not copy. Select the text and copy it by hand.'); }
+}
+const scoreColour = (n) => n >= 70 ? 'bg-emerald-100 text-emerald-700' : n >= 55 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500';
+const scoreBadge = (n, big) => `<div class="${big ? 'w-14 h-14 text-xl' : 'w-12 h-12 text-lg'} shrink-0 rounded-xl grid place-items-center font-bold ${scoreColour(n)}">${n ?? '–'}</div>`;
+
+const STAGE_LABEL = {
+  shortlisted: 'Saved', tailored: 'Ready to apply', applied: 'Applied', screen: 'Recruiter call',
+  interview: 'Interviewing', onsite: 'Final round', offer: 'Offer', accepted: 'Accepted',
+  rejected: 'Rejected', ghosted: 'No response', withdrawn: 'Withdrawn',
+};
+const MOVE_LABEL = {
+  tailored: 'Resume ready', applied: 'I applied', screen: 'Got a recruiter call', interview: 'Got an interview',
+  onsite: 'Reached final round', offer: 'Got an offer!', accepted: 'Accepted the offer', rejected: 'Rejected',
+  ghosted: 'No response', withdrawn: 'I withdrew',
+};
+const PREFILL_LABEL = { full_name: 'Full name', email: 'Email', current_title: 'Current title', years_experience: 'Years of experience',
+  notice_period: 'Notice period', expected_salary: 'Expected salary', location: 'Preferred locations' };
+
+/* ---------------- navigation ---------------- */
+let VIEW = 'home';
+function show(view) {
+  if (!document.querySelector(`[data-pane="${view}"]`)) view = 'home';
+  VIEW = view;
+  $$('.pane').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== view));
+  $$('.navbtn').forEach(b => b.setAttribute('aria-current', b.dataset.view === view ? 'page' : 'false'));
+  window.scrollTo({ top: 0 });
+  if (view === 'jobs') loadJobs();
+  if (view === 'tracker') loadTracker();
+  if (view === 'profile') loadSetup();
+  if (view === 'settings') loadSettings();
+  history.replaceState(null, '', '#' + view);
+}
+$$('.navbtn').forEach(b => b.onclick = () => show(b.dataset.view));
+function goTo(view, anchor) {
+  show(view);
+  if (anchor) setTimeout(() => $(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+}
+
+/* ---------------- background jobs ----------------
+   Work runs in a server queue in small pieces. While this page is open it keeps
+   asking the server to do the next piece, so long jobs finish in minutes. */
+let BUSY = false;
+function taskUI(label) {
+  $('#task').classList.remove('hidden');
+  $('#taskError').classList.add('hidden');
+  $('#taskHint').classList.remove('hidden');
+  $('#taskDot').className = 'w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse';
+  $('#taskBar').className = 'h-full bg-indigo-500 transition-all';
+  $('#taskBar').style.width = '3%';
+  $('#taskLabel').textContent = label; $('#taskLine').textContent = 'Starting…'; $('#taskLog').textContent = '';
+}
+function taskEnd(error) {
+  $('#taskHint').classList.add('hidden');
+  if (error) {
+    $('#task').classList.remove('hidden');
+    $('#taskDot').className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+    $('#taskBar').className = 'h-full bg-rose-500'; $('#taskBar').style.width = '100%';
+    $('#taskError').textContent = error; $('#taskError').classList.remove('hidden');
+  } else {
+    $('#taskDot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+    $('#taskBar').className = 'h-full bg-emerald-500'; $('#taskBar').style.width = '100%';
+    setTimeout(() => $('#task').classList.add('hidden'), 3500);
+  }
+}
+async function follow(jobId) {
+  let fails = 0;
+  for (;;) {
+    let t;
+    try { t = await api(`/api/jobs/${jobId}/resume`, { method: 'POST' }); fails = 0; }
+    catch (e) { if (++fails > 5) return { state: 'error', error: e.message }; await sleep(2000); continue; }
+    $('#taskLabel').textContent = t.label;
+    $('#taskBar').style.width = Math.max(3, t.progress || 0) + '%';
+    const log = t.log || [];
+    $('#taskLine').textContent = log[log.length - 1] || 'Working…';
+    $('#taskLog').textContent = log.join('\n');
+    if (t.state !== 'queued' && t.state !== 'running') return t;
+    await sleep(800);
+  }
+}
+async function runJob(kind, body = {}, label) {
+  if (BUSY) { toast('Something is already running. Wait for it to finish.'); return { state: 'error' }; }
+  BUSY = true;
+  taskUI(label || 'Working');
+  try {
+    const { job_id } = await api('/api/jobs/' + kind, { json: body });
+    const t = await follow(job_id);
+    taskEnd(t.state === 'error' ? (t.error || 'Something went wrong') : null);
+    return t;
+  } catch (e) { taskEnd(e.message); return { state: 'error', error: e.message }; }
+  finally { BUSY = false; await refresh(); }
+}
+$('#taskClose').onclick = () => $('#task').classList.add('hidden');
+
+/* ---------------- state + home ---------------- */
+let ME = null, STRONG = 0;
+function nextStep(m) {
+  const s = m.setup;
+  if (!m.platform_ready) return { action: 'settings', label: 'Add your OpenAI key in Vercel',
+    why: 'The server has no OPENAI_API_KEY yet. Open Settings here to see where to add it.' };
+  if (!s.has_documents) return { action: 'upload', label: 'Upload your resume', why: 'Everything is built from it. A PDF is fine.' };
+  if (!s.has_profile) return { action: 'profile', label: 'Let the AI read your resume', why: 'One pass to pull out your skills and what you can prove.' };
+  if (!s.has_targets) return { action: 'preferences', label: 'Tell it what job you want', why: 'Pick the kind of role and the cities. This decides which jobs you see.' };
+  if (!m.scored_total) return { action: 'find', label: 'Find my jobs', why: 'Reads company career pages, then scores each job against you. Takes a few minutes.' };
+  if (m.strong_unpursued) return { action: 'jobs', label: `Review ${m.strong_unpursued} strong match${m.strong_unpursued > 1 ? 'es' : ''}`,
+    why: 'These scored 70+ and you have not acted on them yet.' };
+  return { action: 'find', label: 'Search again for new jobs', why: 'Companies post new jobs every day. Run this every 2–3 days.' };
+}
+async function refresh() {
+  ME = await api('/api/me');
+  const m = ME, f = m.funnel || {};
+  try { STRONG = (await api('/api/matches?limit=500&min_score=70')).matches.length; } catch { STRONG = 0; }
+  const q = m.quota;
+  $('#creditPill').textContent = `${q.credits_left} AI credits left`;
+  $('#navJobsCount').textContent = STRONG || '';
+  const first = (m.profile?.name || '').split(' ')[0];
+  $('#hello').textContent = first ? `Hi ${first}` : 'Welcome';
+
+  const n = nextStep(m);
+  $('#nextLabel').textContent = n.label; $('#nextWhy').textContent = n.why;
+  $('#nextBtn').textContent = ({ settings: 'Open settings', upload: 'Upload resume', profile: 'Read my resume',
+    preferences: 'Choose roles', find: 'Find my jobs', jobs: 'Show me' })[n.action] || 'Go';
+  $('#nextBtn').onclick = () => doAction(n.action);
+
+  const applied = ['applied','screen','interview','onsite','offer','accepted','rejected','ghosted'].reduce((a, k) => a + (f[k] || 0), 0);
+  const interviews = ['screen','interview','onsite'].reduce((a, k) => a + (f[k] || 0), 0);
+  const stat = (v, label, sub) => `<div class="card p-4"><div class="text-2xl font-bold text-slate-900">${v}</div>
+    <div class="text-sm text-slate-600">${label}</div>${sub ? `<div class="text-xs text-slate-400 mt-0.5">${sub}</div>` : ''}</div>`;
+  $('#stats').innerHTML = stat(m.postings_total.toLocaleString('en-IN'), 'Openings found', 'India and remote')
+    + stat(STRONG, 'Strong matches', `out of ${m.scored_total} scored`) + stat(applied, 'Applied') + stat(interviews, 'Interviews');
+
+  const steps = [
+    { done: m.platform_ready, label: 'OpenAI key added on the server', act: 'settings' },
+    { done: m.setup.has_documents, label: 'Upload your resume and achievements', act: 'upload' },
+    { done: m.setup.has_profile, label: 'Let the AI read your resume', act: 'profile' },
+    { done: m.setup.has_targets, label: 'Choose the job you want', act: 'preferences' },
+    { done: m.scored_total > 0, label: 'Find and score jobs', act: 'find' },
+    { done: applied > 0, label: 'Prepare an application and apply', act: 'jobs' },
+  ];
+  const cur = steps.findIndex(x => !x.done);
+  $('#steps').innerHTML = steps.map((x, i) => `
+    <li><button data-act="${x.act}" class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-slate-50 ${i === cur ? 'bg-indigo-50 ring-1 ring-indigo-200' : ''}">
+      <span class="w-7 h-7 shrink-0 rounded-full grid place-items-center text-xs font-bold ${x.done ? 'bg-emerald-500 text-white' : i === cur ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-500'}">${x.done ? svg('<path d="M4 10.5l4 4 8-9"/>', 'w-4 h-4') : i + 1}</span>
+      <span class="text-sm ${x.done ? 'text-slate-400 line-through' : 'text-slate-700'}">${x.label}</span>
+      ${i === cur ? '<span class="ml-auto text-xs font-semibold text-indigo-600">Do this now</span>' : ''}
+    </button></li>`).join('');
+  $$('#steps [data-act]').forEach(b => b.onclick = () => doAction(b.dataset.act));
+  renderFiles(); renderProfile();
+}
+function doAction(a) {
+  ({ settings: () => goTo('settings'), upload: () => goTo('profile', '#secResume'), profile: () => goTo('profile', '#secRead'),
+     preferences: () => goTo('profile', '#secPrefs'), find: () => findJobs(), jobs: () => show('jobs') })[a]?.();
+}
+
+/* ---------------- profile ---------------- */
+function renderFiles() {
+  const files = ME.documents || [];
+  const name = (d) => typeof d === 'string' ? d : (d.filename || d.name);
+  $('#fileList').innerHTML = files.length ? files.map(d => `
+    <span class="chip bg-slate-100 text-slate-700">${I_FILE} ${esc(name(d))}
+      <button data-del="${esc(name(d))}" class="text-slate-400 hover:text-rose-600 text-base leading-none" title="Remove">&times;</button></span>`).join('')
+    : '<span class="text-sm text-slate-400">No files yet.</span>';
+  $$('#fileList [data-del]').forEach(b => b.onclick = async () => {
+    await api('/api/documents/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' }); refresh();
+  });
+  $('#btnProfile').disabled = !files.length;
+}
+function renderProfile() {
+  const p = ME.profile;
+  if (!p) { $('#profileBox').innerHTML = ''; return; }
+  $('#profileBox').innerHTML = `
+    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+      <div class="font-medium text-slate-900">${esc(p.name || 'Your profile')}</div>
+      <div class="text-sm text-slate-500">${esc(p.headline || '')} · ${p.years} years</div>
+      <div class="text-sm mt-2"><span class="text-emerald-700 font-medium">${p.skills_proven} skills you can prove</span>
+        <span class="text-slate-400"> of ${p.skills_total} · ${p.achievements} achievements</span></div>
+      ${p.achievements === 0 ? `<div class="mt-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+        No achievements found. Add some in step 2 and read your resume again, otherwise resumes cannot be tailored.</div>` : ''}
+      <div class="mt-3 flex flex-wrap gap-1.5">${p.skills.map(k => `<span class="chip ${k.proven
+        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-white text-slate-400 border border-slate-200'}">${esc(k.name)}</span>`).join('')}</div>
+      <div class="text-xs text-slate-400 mt-2">Green = proven by something in your documents. Grey = not proven, so it is left off tailored resumes.</div>
+    </div>`;
+}
+$('#fileInput').onchange = (e) => uploadFiles(e.target.files).then(() => e.target.value = '');
+const dz = $('#dropzone');
+dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('border-indigo-400'); };
+dz.ondragleave = () => dz.classList.remove('border-indigo-400');
+dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('border-indigo-400'); uploadFiles(e.dataTransfer.files); };
+async function uploadFiles(list) {
+  const fd = new FormData(); [...list].forEach(f => fd.append('files', f));
+  try { await api('/api/documents', { method: 'POST', body: fd }); toast('Uploaded'); } catch (err) { toast(err.message, 4000); }
+  refresh();
+}
+$('#btnSaveAch').onclick = async () => {
+  const text = $('#achText').value.trim();
+  if (text.length < 20) return toast('Write a few achievements first');
+  const fd = new FormData();
+  fd.append('files', new File(['# Achievements\n\n' + text + '\n'], 'achievements.md', { type: 'text/markdown' }));
+  try { await api('/api/documents', { method: 'POST', body: fd }); toast('Saved. Now read your resume again.'); refresh(); }
+  catch (e) { toast(e.message, 4000); }
+};
+$('#btnProfile').onclick = () => runJob('profile', {}, 'Reading your resume');
+
+let SETUP = null, chosenRoles = new Set(), chosenCities = new Set();
+async function loadSetup() {
+  SETUP = await api('/api/setup');
+  chosenRoles = new Set(SETUP.configured ? SETUP.roles : SETUP.suggested_roles);
+  chosenCities = new Set(SETUP.cities);
+  $('#years').value = SETUP.years || ''; $('#minSalary').value = SETUP.min_salary_lpa || '';
+  $('#notice').value = SETUP.notice_period || ''; $('#currentRole').value = SETUP.current_role || '';
+  $('#remoteOk').checked = SETUP.remote_ok; $('#avoid').value = (SETUP.avoid || []).join(', ');
+  renderRoles(); renderCities();
+}
+function renderRoles() {
+  $('#roleCards').innerHTML = SETUP.catalogue.map(r => {
+    const on = chosenRoles.has(r.key), sug = SETUP.suggested_roles.includes(r.key);
+    return `<button data-role="${r.key}" class="text-left rounded-xl border p-4 transition ${on ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500' : 'border-slate-200 bg-white hover:border-slate-300'}">
+      <div class="flex items-center gap-2"><div class="font-medium text-slate-900">${esc(r.name)}</div>
+        ${sug ? '<span class="chip bg-violet-100 text-violet-700 !py-0">fits your resume</span>' : ''}
+        <span class="ml-auto w-5 h-5 rounded-md border grid place-items-center ${on ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300'}">${on ? I_CHECK : ''}</span></div>
+      <div class="text-xs text-slate-500 mt-1">${esc(r.tagline)}</div>
+      <div class="text-xs text-slate-400 mt-2">e.g. ${r.examples.map(esc).join(', ')}</div></button>`;
+  }).join('');
+  $$('#roleCards [data-role]').forEach(b => b.onclick = () => {
+    const k = b.dataset.role;
+    if (chosenRoles.has(k)) chosenRoles.delete(k);
+    else if (chosenRoles.size >= 4) return toast('Pick at most 4');
+    else chosenRoles.add(k);
+    renderRoles();
+  });
+}
+function renderCities() {
+  $('#cityChips').innerHTML = SETUP.all_cities.map(c => {
+    const on = chosenCities.has(c);
+    return `<button data-city="${esc(c)}" class="chip !text-sm !px-3 !py-1.5 border ${on ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-300 text-slate-600 hover:border-slate-400'}">${esc(c)}</button>`;
+  }).join('');
+  $$('#cityChips [data-city]').forEach(b => b.onclick = () => {
+    const c = b.dataset.city; chosenCities.has(c) ? chosenCities.delete(c) : chosenCities.add(c); renderCities();
+  });
+}
+$('#btnSavePrefs').onclick = async () => {
+  if (!chosenRoles.size) return toast('Pick at least one kind of role');
+  try {
+    await api('/api/setup', { json: {
+      roles: [...chosenRoles], cities: [...chosenCities], years: +$('#years').value || 0,
+      min_salary_lpa: +$('#minSalary').value || 0, notice_period: $('#notice').value,
+      current_role: $('#currentRole').value, remote_ok: $('#remoteOk').checked,
+      avoid: $('#avoid').value.split(',').map(x => x.trim()).filter(Boolean),
+    }});
+    $('#prefsSaved').classList.remove('hidden'); setTimeout(() => $('#prefsSaved').classList.add('hidden'), 2500);
+    toast('Preferences saved'); refresh();
+  } catch (e) { toast(e.message, 4000); }
+};
+
+/* ---------------- jobs ---------------- */
+let JOB_FILTER = 'strong', MATCHES = {};
+$$('#jobFilter [data-f]').forEach(b => b.onclick = () => { JOB_FILTER = b.dataset.f; loadJobs(); });
+$('#hideActed').onchange = loadJobs;
+$('#btnFindJobs').onclick = () => findJobs();
+
+async function findJobs() {
+  const s = ME.setup;
+  if (!ME.platform_ready) { toast('Add OPENAI_API_KEY in Vercel first'); return goTo('settings'); }
+  if (!s.has_profile) { toast('Let the AI read your resume first'); return goTo('profile', '#secRead'); }
+  if (!s.has_targets) { toast('Choose the job you want first'); return goTo('profile', '#secPrefs'); }
+  const d = await runJob('discover', {}, 'Searching company career pages');
+  if (d.state === 'error') return;
+  const t = await runJob('score', { limit: 25 }, 'Scoring jobs against your resume');
+  if (t.state === 'done') {
+    toast('Done. Your matches are ready.', 3500);
+    JOB_FILTER = STRONG ? 'strong' : 'all';
+    show('jobs');
+  }
+}
+
+async function loadJobs() {
+  $$('#jobFilter [data-f]').forEach(b => b.className = 'px-3 py-1.5 rounded-lg ' + (b.dataset.f === JOB_FILTER ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'));
+  const min = JOB_FILTER === 'strong' ? 70 : JOB_FILTER === 'possible' ? 55 : 0;
+  let { matches } = await api(`/api/matches?limit=200&min_score=${min}`);
+  matches.forEach(m => MATCHES[m.id] = m);
+  if (JOB_FILTER === 'possible') matches = matches.filter(m => m.score < 70);
+  if ($('#hideActed').checked) matches = matches.filter(m => !m.stage);
+  if (!matches.length) return renderNoJobs();
+  $('#jobList').innerHTML = matches.map(m => `
+    <div class="card p-4 sm:p-5 hover:shadow-sm transition">
+      <div class="flex gap-4">
+        ${scoreBadge(m.score)}
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <button data-open="${esc(m.id)}" class="font-semibold text-slate-900 hover:text-indigo-700 text-left">${esc(m.title)}</button>
+            ${m.stage ? `<span class="chip bg-indigo-50 text-indigo-700">${esc(STAGE_LABEL[m.stage] || m.stage)}</span>` : ''}
+          </div>
+          <div class="text-sm text-slate-500">${esc(m.company)} · ${esc(m.location || 'Location not stated')}</div>
+          <p class="text-sm text-slate-600 mt-2">${esc(m.reasoning)}</p>
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            ${(m.matched || []).slice(0, 5).map(x => `<span class="chip bg-emerald-50 text-emerald-700">${I_CHECK} ${esc(x)}</span>`).join('')}
+            ${(m.missing || []).slice(0, 4).map(x => `<span class="chip bg-rose-50 text-rose-600">${I_X} ${esc(x)}</span>`).join('')}
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button data-open="${esc(m.id)}" class="btn btn-primary !py-1.5">${m.stage && m.stage !== 'shortlisted' ? 'Open application' : 'Prepare application'}</button>
+            ${!m.stage ? `<button data-save="${esc(m.id)}" class="btn btn-ghost !py-1.5">Save for later</button>` : ''}
+            <a href="${esc(m.url)}" target="_blank" rel="noopener" class="btn btn-ghost !py-1.5">View job ${I_EXT}</a>
+          </div>
+        </div>
+      </div>
+    </div>`).join('');
+  $$('#jobList [data-open]').forEach(b => b.onclick = () => openJob(b.dataset.open));
+  $$('#jobList [data-save]').forEach(b => b.onclick = async () => {
+    await api('/api/save/' + enc(b.dataset.save), { method: 'POST' }); toast('Saved to My applications'); loadJobs(); refresh();
+  });
+}
+async function renderNoJobs() {
+  $('#jobList').innerHTML = !ME.scored_total
+    ? `<div class="card p-8 text-center"><div class="text-lg font-semibold text-slate-900">No jobs scored yet</div>
+       <p class="text-slate-500 text-sm mt-1">Click <b>Find new jobs</b>. It takes a few minutes. Keep the page open while it runs.</p></div>`
+    : `<div class="card p-6"><div class="font-semibold text-slate-900">Nothing in this list</div>
+       <p class="text-slate-500 text-sm mt-1">Try <b>All scored</b>, or widen your preferences.</p><div id="diag" class="mt-4 text-sm"></div></div>`;
+  if (ME.postings_total && ME.setup.has_targets) {
+    try {
+      const d = await api('/api/diagnostics'); const el = $('#diag'); if (!el) return;
+      el.innerHTML = `<div class="text-slate-600">Of <b>${d.total.toLocaleString('en-IN')}</b> openings not yet scored, <b>${d.kept}</b> fit your preferences.</div>
+        ${(d.advice || []).map(a => `<div class="mt-3 rounded-lg bg-amber-50 border border-amber-200 p-3"><div class="text-amber-900">${esc(a.problem)}</div>
+          <div class="text-amber-700 mt-1">${esc(a.fix)}</div></div>`).join('')}
+        <button class="btn btn-soft mt-3" onclick="goTo('profile','#secPrefs')">Change preferences</button>`;
+    } catch {}
+  }
+}
+
+/* ---------------- application drawer ---------------- */
+let OPEN_ID = null;
+const artifactOrNull = async (kind, id) => { try { return (await api(`/api/artifact/${kind}/${enc(id)}`)).payload; } catch { return null; } };
+async function openJob(id) {
+  OPEN_ID = id;
+  const [a, outreach, prep] = await Promise.all([api('/api/apply/' + enc(id)), artifactOrNull('outreach', id), artifactOrNull('prep_brief', id)]);
+  a.outreach = outreach; a.prep = prep; a.resume_full = await artifactOrNull('resume_full', id); a.score = MATCHES[id] || null;
+  $('#dScore').innerHTML = scoreBadge(a.score?.score, true);
+  $('#dTitle').textContent = a.job.title;
+  $('#dSub').textContent = `${a.job.company} · ${a.job.location || 'Location not stated'}${a.stage ? ' · ' + (STAGE_LABEL[a.stage] || a.stage) : ''}`;
+  $('#drawer').classList.remove('hidden');
+  renderDrawer(a);
+}
+function closeDrawer() { $('#drawer').classList.add('hidden'); OPEN_ID = null; if (VIEW === 'jobs') loadJobs(); if (VIEW === 'tracker') loadTracker(); }
+$('#drawerClose').onclick = $('#drawerBg').onclick = closeDrawer;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && OPEN_ID) closeDrawer(); });
+
+const block = (title, text, note) => `
+  <div class="card p-4">
+    <div class="flex items-center gap-2"><div class="text-sm font-semibold text-slate-900">${title}</div>
+      <button class="ml-auto btn btn-ghost !py-1 !px-2.5 !text-xs" data-copy>Copy</button></div>
+    ${note ? `<div class="text-xs text-slate-400 mt-0.5">${note}</div>` : ''}
+    <div class="mt-2 text-sm text-slate-700 whitespace-pre-wrap" data-text>${esc(text)}</div>
+  </div>`;
+const resumeText = (r) => [r.headline, '', r.summary, '', ...(r.bullets || []).map(b => '• ' + b.text), '', 'Skills: ' + (r.skills_line || []).join(', ')].join('\n');
+const label = (t) => `<div class="text-xs uppercase tracking-wider text-slate-400 font-semibold pt-2">${t}</div>`;
+
+function renderDrawer(a) {
+  const out = [];
+  if (a.score) out.push(`<div class="card p-4"><div class="text-sm font-semibold text-slate-900">Why this job fits</div>
+    <p class="text-sm text-slate-600 mt-1">${esc(a.score.reasoning)}</p>
+    ${(a.score.missing || []).length ? `<div class="text-xs text-rose-600 mt-2">You may be asked about: ${a.score.missing.map(esc).join(', ')}</div>` : ''}</div>`);
+  out.push(fullResumeCard(a.resume_full, a.job.id));
+
+  if (!a.resume) {
+    out.push(`<div class="card p-6 text-center">
+      <div class="font-semibold text-slate-900">Cover letter and messages</div>
+      <p class="text-sm text-slate-500 mt-1">Resume points to paste, a cover letter, and short messages for the recruiter and hiring manager. Uses 2 credits.</p>
+      <button id="btnPrepare" class="btn btn-primary mt-4">Write cover letter and messages</button></div>`);
+  } else {
+    const o = a.outreach;
+    out.push(label('Step 1 · Update your resume'));
+    out.push(block('Resume for this job', resumeText(a.resume), 'Paste these into your resume before applying. Every line comes from your real achievements.'));
+    if (o) {
+      out.push(label('Step 2 · Apply'));
+      out.push(block('Cover letter', o.cover_letter, 'Paste into the application form if it asks.'));
+      const pf = Object.entries(a.prefill || {});
+      if (pf.length) out.push(`<div class="card p-4"><div class="text-sm font-semibold text-slate-900">Answers for the form</div>
+        <dl class="mt-2 grid grid-cols-[auto,1fr] gap-x-4 gap-y-1 text-sm">${pf.map(([k, v]) =>
+          `<dt class="text-slate-400">${esc(PREFILL_LABEL[k] || k)}</dt><dd class="text-slate-700">${esc(v)}</dd>`).join('')}</dl></div>`);
+      out.push(label('Step 3 · Message a real person (gets more replies than applying alone)'));
+      out.push(block('LinkedIn message to the recruiter', o.recruiter_dm, `${(o.recruiter_dm || '').length} characters. On LinkedIn, search "${esc(a.job.company)} recruiter".`));
+      out.push(block('Email to the hiring manager', `Subject: ${o.hm_email_subject}\n\n${o.hm_email}`));
+      out.push(block('Follow-up, if no reply in a week', o.followup_message));
+    } else {
+      out.push(`<button id="btnOutreach" class="btn btn-soft">Write cover letter and messages</button>`);
+    }
+    out.push(label('When they call you'));
+    if (a.prep) {
+      const p = a.prep;
+      out.push(`<div class="card p-4 space-y-3 text-sm">
+        <div><div class="font-semibold text-rose-700">Where you may get caught out</div>
+          <ul class="mt-1 space-y-1 text-slate-700">${(p.weak_spots || []).map(w => `<li>• ${esc(w)}</li>`).join('')}</ul></div>
+        <div><div class="font-semibold text-slate-900">Likely questions</div>
+          ${(p.likely_questions || []).map(q => `<details class="mt-2 rounded-lg bg-slate-50 p-2"><summary class="cursor-pointer text-slate-800">${esc(q.question)}</summary>
+            <div class="text-xs text-slate-500 mt-1">They are really checking: ${esc(q.why_asked)}</div>
+            <div class="text-slate-600 mt-1">${esc(q.answer_outline)}</div></details>`).join('')}</div>
+        <div><div class="font-semibold text-slate-900">Your stories (STAR)</div>
+          ${(p.star_stories || []).map(s => `<div class="mt-2 rounded-lg bg-slate-50 p-2"><div class="text-slate-800 font-medium">${esc(s.title)}</div>
+            <div class="text-xs text-slate-600 mt-1"><b>Situation:</b> ${esc(s.situation)}<br><b>Task:</b> ${esc(s.task)}<br><b>Action:</b> ${esc(s.action)}<br><b>Result:</b> ${esc(s.result)}</div></div>`).join('')}</div>
+      </div>`);
+    } else {
+      out.push(`<button id="btnPrep" class="btn btn-ghost">Prepare me for the interview (1 credit)</button>`);
+    }
+  }
+  $('#dBody').innerHTML = out.join('');
+  $$('#dBody [data-copy]').forEach(b => b.onclick = () => copy(b.closest('.card').querySelector('[data-text]').textContent));
+
+  const id = a.job.id, reopen = (t) => { if (t.state === 'done' && OPEN_ID) openJob(OPEN_ID); };
+  $('#btnFull')?.addEventListener('click', async () => reopen(await runJob('resume_full', { external_id: id }, 'Writing your full resume for this job')));
+  $('#btnPrepare')?.addEventListener('click', async () => {
+    const t = await runJob('tailor', { external_id: id }, 'Rewriting your resume for this job');
+    if (t.state !== 'done') return;
+    reopen(await runJob('outreach', { external_id: id }, 'Writing your cover letter and messages'));
+  });
+  $('#btnOutreach')?.addEventListener('click', async () => reopen(await runJob('outreach', { external_id: id }, 'Writing your messages')));
+  $('#btnPrep')?.addEventListener('click', async () => reopen(await runJob('prep', { external_id: id, stage: 'screen' }, 'Preparing you for the interview')));
+
+  const applied = a.stage && !['shortlisted', 'tailored'].includes(a.stage);
+  $('#dFooter').innerHTML = `
+    <a href="${esc(a.job.url)}" target="_blank" rel="noopener" class="btn btn-primary">Open job and apply ${I_EXT}</a>
+    ${applied ? `<span class="chip bg-emerald-50 text-emerald-700 !text-sm">${I_CHECK} ${esc(STAGE_LABEL[a.stage])}</span>`
+              : `<button id="btnApplied" class="btn btn-green">I have applied</button>`}
+    ${!a.stage ? `<button id="btnSaveD" class="btn btn-ghost">Save for later</button>` : ''}`;
+  $('#btnApplied')?.addEventListener('click', async () => {
+    await api('/api/apply/' + enc(id), { json: { note: '' } }); toast('Marked as applied. Reminder to follow up in 6 days.'); refresh(); openJob(id);
+  });
+  $('#btnSaveD')?.addEventListener('click', async () => { await api('/api/save/' + enc(id), { method: 'POST' }); toast('Saved'); refresh(); openJob(id); });
+}
+
+/* ---------------- tracker ---------------- */
+const COLUMNS = [
+  { title: 'Saved', stages: ['shortlisted'], hint: 'Prepare these next' },
+  { title: 'Ready to apply', stages: ['tailored'], hint: 'Resume done, go apply' },
+  { title: 'Applied', stages: ['applied'], hint: 'Waiting to hear back' },
+  { title: 'Interviewing', stages: ['screen', 'interview', 'onsite'], hint: '' },
+  { title: 'Offers', stages: ['offer', 'accepted'], hint: '' },
+  { title: 'Closed', stages: ['rejected', 'ghosted', 'withdrawn'], hint: '' },
+];
+async function loadTracker() {
+  const p = await api('/api/pipeline');
+  $('#rates').innerHTML = p.rates.callback_rate_pct != null
+    ? `Reply rate so far: <b class="text-slate-900">${p.rates.callback_rate_pct}%</b> of applications got a call.`
+    : (p.applications.length ? 'Apply to 10+ jobs to see your reply rate.' : '');
+  if (!p.applications.length) {
+    $('#board').innerHTML = `<div class="card p-8 text-center md:col-span-2 xl:col-span-3"><div class="font-semibold text-slate-900">Nothing here yet</div>
+      <p class="text-sm text-slate-500 mt-1">Save or prepare a job from the Jobs page and it will show up here.</p>
+      <button class="btn btn-primary mt-4" onclick="show('jobs')">Go to jobs</button></div>`;
+    return;
+  }
+  $('#board').innerHTML = COLUMNS.map(col => {
+    const items = p.applications.filter(a => col.stages.includes(a.stage));
+    return `<div class="rounded-2xl bg-slate-100/70 p-3">
+      <div class="flex items-baseline gap-2 px-1"><div class="font-semibold text-slate-800 text-sm">${col.title}</div>
+        <div class="text-xs text-slate-400">${items.length}</div><div class="ml-auto text-xs text-slate-400">${col.hint}</div></div>
+      <div class="mt-2 space-y-2">${items.map(a => {
+        const moves = (p.moves || {})[a.stage] || [];
+        return `<div class="card p-3"><div class="flex gap-3">
+          <div class="text-sm font-bold ${a.score >= 70 ? 'text-emerald-600' : 'text-slate-400'} w-7">${a.score ?? '–'}</div>
+          <div class="min-w-0 flex-1"><button data-open="${esc(a.id)}" class="text-sm font-medium text-slate-900 hover:text-indigo-700 text-left">${esc(a.title)}</button>
+            <div class="text-xs text-slate-500">${esc(a.company)} · ${esc(STAGE_LABEL[a.stage])} ${a.days} day${a.days === 1 ? '' : 's'}</div>
+            ${p.needs_followup.includes(a.id) ? '<div class="mt-1 chip bg-amber-100 text-amber-800">Time to follow up</div>' : ''}
+            ${p.ghosts.includes(a.id) ? '<div class="mt-1 chip bg-rose-100 text-rose-700">Probably no reply coming</div>' : ''}
+            ${moves.length ? `<select data-move="${esc(a.id)}" class="mt-2 w-full text-xs input !py-1.5">
+              <option value="">Update status…</option>${moves.map(m => `<option value="${m}">${MOVE_LABEL[m] || m}</option>`).join('')}</select>` : ''}
+          </div></div></div>`;
+      }).join('') || '<div class="text-xs text-slate-400 px-1 py-2">Empty</div>'}</div></div>`;
+  }).join('');
+  $$('#board [data-open]').forEach(b => b.onclick = () => openJob(b.dataset.open));
+  $$('#board [data-move]').forEach(sel => sel.onchange = async () => {
+    if (!sel.value) return;
+    try { await api('/api/stage/' + enc(sel.dataset.move), { json: { to: sel.value } }); toast('Updated'); } catch (e) { toast(e.message, 4000); }
+    loadTracker(); refresh();
+  });
+}
+
+/* ---------------- settings ---------------- */
+function loadSettings() {
+  const ready = ME.platform_ready, q = ME.quota;
+  $('#keyBadge').className = 'chip ' + (ready ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800');
+  $('#keyBadge').textContent = ready ? 'Added' : 'Missing';
+  const pct = q.credits_limit ? Math.min(100, q.credits_used / q.credits_limit * 100) : 0;
+  $('#creditBox').innerHTML = `<div class="text-2xl font-bold text-slate-900">${q.credits_left} <span class="text-sm font-normal text-slate-400">left of ${q.credits_limit} · resets ${esc(q.resets_on)}</span></div>
+    <div class="mt-2 h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ${pct > 80 ? 'bg-rose-500' : 'bg-emerald-500'}" style="width:${pct}%"></div></div>`;
+}
+$('#btnLogout').onclick = async () => { await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/signin'; };
+
+/* ---------------- boot ---------------- */
+refresh().then(async () => {
+  show((location.hash || '#home').slice(1) || 'home');
+  // Pick up work left running when the page was last closed.
+  const active = (ME.active_jobs || [])[0];
+  if (active && !BUSY) {
+    BUSY = true; taskUI(active.label);
+    const t = await follow(active.id);
+    taskEnd(t.state === 'error' ? (t.error || 'Something went wrong') : null);
+    BUSY = false; refresh();
+  }
+}).catch(e => { $('#nextLabel').textContent = 'Could not reach the app'; $('#nextWhy').textContent = e.message; });
+</script>
+</body>
+</html>

@@ -126,6 +126,57 @@ class TailoredResume(BaseModel):
     )
 
 
+class ResumeContact(BaseModel):
+    email: str | None = None
+    phone: str | None = None
+    location: str | None = None
+    links: list[str] = Field(default_factory=list, description="LinkedIn, GitHub, portfolio URLs")
+
+
+class ResumeRole(BaseModel):
+    title: str
+    company: str
+    location: str | None = None
+    start: str | None = Field(default=None, description="e.g. 'Mar 2022'")
+    end: str | None = Field(default=None, description="e.g. 'Present'")
+    bullets: list[str] = Field(default_factory=list)
+
+
+class ResumeProject(BaseModel):
+    name: str
+    link: str | None = None
+    tech: list[str] = Field(default_factory=list)
+    bullets: list[str] = Field(default_factory=list)
+
+
+class ResumeEducation(BaseModel):
+    degree: str
+    institution: str
+    year: str | None = None
+    detail: str | None = None
+
+
+class SkillGroup(BaseModel):
+    category: str
+    items: list[str] = Field(default_factory=list)
+
+
+class FullResume(BaseModel):
+    """A complete, ready-to-send resume rewritten for one job description."""
+
+    name: str
+    headline: str = Field(description="One line under the name, phrased for this job")
+    contact: ResumeContact = Field(default_factory=ResumeContact)
+    summary: str = Field(description="3-4 lines")
+    skills: list[SkillGroup] = Field(default_factory=list)
+    experience: list[ResumeRole] = Field(default_factory=list)
+    projects: list[ResumeProject] = Field(default_factory=list)
+    education: list[ResumeEducation] = Field(default_factory=list)
+    certifications: list[str] = Field(default_factory=list)
+    jd_keywords_used: list[str] = Field(default_factory=list)
+    left_out: list[str] = Field(default_factory=list, description="JD asks the candidate cannot truthfully claim")
+
+
 # --------------------------------------------------------------------------- #
 # Agent 9 — Outreach / Agent 10 — Referral
 # --------------------------------------------------------------------------- #

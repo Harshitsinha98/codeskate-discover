@@ -16,6 +16,7 @@ from typing import Any
 import yaml
 
 from codeskate.agents import (
+    resume_builder,
     company_intel,
     compensation,
     discovery,
@@ -441,6 +442,36 @@ def contact_handler(user_id: int, payload: dict, index: int) -> dict:
     }
 
 
+def resume_full_handler(user_id: int, payload: dict, index: int) -> dict:
+    """A complete resume rewritten for this job, stored for PDF download."""
+    external_id = payload["external_id"]
+    posting = _posting_or_fail(external_id)
+    documents = store.document_bundle(user_id)
+    if not documents.strip():
+        raise RuntimeError("Upload your resume first")
+    raw = store.load_profile(user_id)
+    graph = SkillGraph.model_validate(raw) if raw else None
+
+    store.add_application(user_id, external_id)
+    llm = _llm(user_id, "resume_full")
+    resume = resume_builder.run(llm, documents, graph, posting["title"],
+                                posting["company"], posting["description"] or "")
+    problems = resume_builder.verify(resume, documents)
+    data = resume.model_dump(mode="json")
+    data["_problems"] = problems
+    store.save_artifact(user_id, "resume_full", data, external_id)
+
+    app = store.get_application(user_id, external_id)
+    if app and pipeline.can_move(app["stage"], "tailored"):
+        store.set_stage(user_id, external_id, "tailored", "full resume generated")
+        store.record_outcome(user_id, "tailored", external_id=external_id)
+    return {
+        "log": [f"{len(resume.experience)} roles, {len(resume.projects)} projects written",
+                f"fact check: {len(problems)} item(s) to review"],
+        "result": {"problems": problems},
+    }
+
+
 queue.register("profile", profile_handler)
 queue.register("gaps", gaps_handler)
 queue.register("discover", discover_handler, discover_planner)
@@ -452,4 +483,6 @@ queue.register("intel", intel_handler)
 queue.register("comp", comp_handler)
 queue.register("contact", contact_handler)
 
-SINGLE_JOB_KINDS = {"tailor", "outreach", "prep", "intel", "comp", "contact"}
+queue.register("resume_full", resume_full_handler)
+
+SINGLE_JOB_KINDS = {"resume_full", "tailor", "outreach", "prep", "intel", "comp", "contact"}
