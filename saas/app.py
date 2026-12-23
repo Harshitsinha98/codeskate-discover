@@ -11,15 +11,18 @@ feel synchronous; multi-unit jobs like discovery are carried on by the cron work
 
 from __future__ import annotations
 
+import html
 import os
+import re
 import secrets
+import traceback
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import Cookie, Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -105,9 +108,40 @@ async def ensure_schema(request: Request, call_next):  # noqa: ANN001, ANN201
     if not _schema_ready:
         if not engine_module.database_configured():
             return HTMLResponse(SETUP_NEEDED_HTML, status_code=503)
-        create_all()
+        try:
+            create_all()
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            return HTMLResponse(DB_FAILED_HTML.format(reason=html.escape(_redact(e))), status_code=503)
         _schema_ready = True
-    return await call_next(request)
+    try:
+        return await call_next(request)
+    except Exception as e:  # noqa: BLE001
+        # Returned rather than re-raised: on Vercel an exception that escapes the
+        # app becomes an opaque FUNCTION_INVOCATION_FAILED page with no reason.
+        traceback.print_exc()
+        if request.url.path.startswith("/api/"):
+            return JSONResponse({"detail": f"Server error: {_redact(e)}"}, status_code=500)
+        return HTMLResponse(f"<pre>Server error: {html.escape(_redact(e))}</pre>", status_code=500)
+
+
+def _redact(e: Exception) -> str:
+    """Error text with any credentials in connection strings removed."""
+    text = f"{type(e).__name__}: {e}"
+    text = re.sub(r"://[^\s/@]+@", "://***@", text)
+    text = re.sub(r"(password|passwd|pwd)=\S+", r"\1=***", text, flags=re.I)
+    return text[:600]
+
+
+DB_FAILED_HTML = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>CodeSkate: database problem</title>
+<body style="font-family:system-ui;max-width:680px;margin:60px auto;padding:0 20px;line-height:1.55;color:#1e293b">
+<h1>The database did not accept the connection</h1>
+<p>A database is configured, but connecting to it failed with:</p>
+<pre style="white-space:pre-wrap;background:#f1f5f9;padding:12px;border-radius:8px">{reason}</pre>
+<p>Usual fixes: in Vercel, open <b>Storage</b> and check the Neon database is connected to this project
+for <b>Production</b>; then <b>Deployments &rarr; Redeploy</b>.</p>
+</body>"""
 
 
 SETUP_NEEDED_HTML = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
