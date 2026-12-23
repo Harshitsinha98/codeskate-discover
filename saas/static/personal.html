@@ -247,6 +247,25 @@ const I_CHECK = svg('<path d="M4 10.5l4 4 8-9"/>');
 const I_X = svg('<path d="M5 5l10 10M15 5L5 15"/>');
 const I_EXT = svg('<path d="M8 4H4v12h12v-4M11 3h6v6M17 3l-8 8"/>', 'w-3.5 h-3.5');
 const I_FILE = svg('<path d="M5 2h7l4 4v12H5zM12 2v4h4"/>', 'w-3.5 h-3.5');
+
+const I_DL = svg('<path d="M10 3v10M6 9l4 4 4-4M4 17h12"/>', 'w-4 h-4');
+function fullResumeCard(full, id) {
+  if (!full) return `<div class="card p-5 border-indigo-200 bg-indigo-50/40">
+    <div class="font-semibold text-slate-900">Full resume for this job (PDF)</div>
+    <p class="text-sm text-slate-600 mt-1">The AI rewrites your whole resume for this job description: headline, summary, skills, every role, projects and education, using the job's own keywords. You get a ready-to-upload PDF. Nothing is invented.</p>
+    <button id="btnFull" class="btn btn-primary mt-3">${I_DL} Create my PDF resume</button></div>`;
+  const probs = full._problems || [];
+  return `<div class="card p-5 border-emerald-200 bg-emerald-50/40">
+    <div class="flex flex-wrap items-center gap-2"><div class="font-semibold text-slate-900">Your resume for this job is ready</div></div>
+    <p class="text-sm text-slate-600 mt-1">${esc(full.headline || '')}</p>
+    ${(full.jd_keywords_used || []).length ? `<div class="text-xs text-slate-500 mt-2">Job keywords used: ${full.jd_keywords_used.slice(0, 12).map(esc).join(', ')}</div>` : ''}
+    ${probs.length ? `<div class="mt-3 text-sm rounded-lg bg-amber-50 border border-amber-200 p-3 text-amber-900"><b>Check before sending:</b>
+      <ul class="mt-1 list-disc ml-5">${probs.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+    ${(full.left_out || []).length ? `<div class="text-xs text-slate-500 mt-2">Left out because your documents do not show it: ${full.left_out.map(esc).join(', ')}</div>` : ''}
+    <div class="mt-3 flex flex-wrap gap-2">
+      <a href="/api/resume-pdf/${enc(id)}" target="_blank" rel="noopener" class="btn btn-green">${I_DL} Download PDF</a>
+      <button id="btnFull" class="btn btn-ghost">Write it again</button></div></div>`;
+}
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 async function api(path, opts = {}) {
@@ -601,7 +620,7 @@ const artifactOrNull = async (kind, id) => { try { return (await api(`/api/artif
 async function openJob(id) {
   OPEN_ID = id;
   const [a, outreach, prep] = await Promise.all([api('/api/apply/' + enc(id)), artifactOrNull('outreach', id), artifactOrNull('prep_brief', id)]);
-  a.outreach = outreach; a.prep = prep; a.score = MATCHES[id] || null;
+  a.outreach = outreach; a.prep = prep; a.resume_full = await artifactOrNull('resume_full', id); a.score = MATCHES[id] || null;
   $('#dScore').innerHTML = scoreBadge(a.score?.score, true);
   $('#dTitle').textContent = a.job.title;
   $('#dSub').textContent = `${a.job.company} · ${a.job.location || 'Location not stated'}${a.stage ? ' · ' + (STAGE_LABEL[a.stage] || a.stage) : ''}`;
@@ -627,12 +646,13 @@ function renderDrawer(a) {
   if (a.score) out.push(`<div class="card p-4"><div class="text-sm font-semibold text-slate-900">Why this job fits</div>
     <p class="text-sm text-slate-600 mt-1">${esc(a.score.reasoning)}</p>
     ${(a.score.missing || []).length ? `<div class="text-xs text-rose-600 mt-2">You may be asked about: ${a.score.missing.map(esc).join(', ')}</div>` : ''}</div>`);
+  out.push(fullResumeCard(a.resume_full, a.job.id));
 
   if (!a.resume) {
     out.push(`<div class="card p-6 text-center">
-      <div class="font-semibold text-slate-900">Get this application ready</div>
-      <p class="text-sm text-slate-500 mt-1">The AI rewrites your resume for this exact job, writes a cover letter and a short message for the recruiter. Uses 2 credits, takes about a minute.</p>
-      <button id="btnPrepare" class="btn btn-primary mt-4">Prepare my application</button></div>`);
+      <div class="font-semibold text-slate-900">Cover letter and messages</div>
+      <p class="text-sm text-slate-500 mt-1">Resume points to paste, a cover letter, and short messages for the recruiter and hiring manager. Uses 2 credits.</p>
+      <button id="btnPrepare" class="btn btn-primary mt-4">Write cover letter and messages</button></div>`);
   } else {
     const o = a.outreach;
     out.push(label('Step 1 · Update your resume'));
@@ -673,6 +693,7 @@ function renderDrawer(a) {
   $$('#dBody [data-copy]').forEach(b => b.onclick = () => copy(b.closest('.card').querySelector('[data-text]').textContent));
 
   const id = a.job.id, reopen = (t) => { if (t.state === 'done' && OPEN_ID) openJob(OPEN_ID); };
+  $('#btnFull')?.addEventListener('click', async () => reopen(await runJob('resume_full', { external_id: id }, 'Writing your full resume for this job')));
   $('#btnPrepare')?.addEventListener('click', async () => {
     const t = await runJob('tailor', { external_id: id }, 'Rewriting your resume for this job');
     if (t.state !== 'done') return;

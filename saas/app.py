@@ -612,6 +612,7 @@ LABELS = {
     "discover": "Searching company career pages",
     "score": "Finding your matches",
     "tailor": "Rewriting your resume for this job",
+    "resume_full": "Writing your full resume for this job",
     "outreach": "Writing your messages",
     "prep": "Preparing you for the interview",
     "intel": "Researching the company",
@@ -813,6 +814,24 @@ def artifact(kind: str, external_id: str, user: dict = Depends(current_user)) ->
     if payload is None:
         raise HTTPException(404, f"no {kind} generated for this job yet")
     return {"kind": kind, "payload": payload}
+
+
+@app.get("/api/resume-pdf/{external_id:path}")
+def resume_pdf(external_id: str, user: dict = Depends(current_user)) -> Response:
+    """The full tailored resume as a PDF. Free: renders what was already written."""
+    from codeskate import resume_pdf as renderer
+    from codeskate.models import FullResume
+
+    payload = store.latest_artifact(user["id"], "resume_full", external_id)
+    if payload is None:
+        raise HTTPException(404, "Create the full resume for this job first")
+    posting = store.posting(external_id) or {}
+    resume = FullResume.model_validate({k: v for k, v in payload.items() if not k.startswith("_")})
+    return Response(
+        renderer.render(resume), media_type="application/pdf",
+        headers={"Content-Disposition":
+                 f'inline; filename="{renderer.filename(resume, posting.get("company", ""))}"'},
+    )
 
 
 @app.get("/api/apply/{external_id:path}")

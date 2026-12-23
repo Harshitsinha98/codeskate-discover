@@ -46,6 +46,7 @@ from codeskate.agents import (  # noqa: E402
     intake,
     outreach,
     pipeline,
+    resume_builder,
     resume_tailoring,
     skill_graph,
 )
@@ -749,6 +750,53 @@ def prepare(job_id: str) -> dict:
     return {"task_id": task_id}
 
 
+@app.post("/api/resume-full/{job_id:path}")
+def resume_full(job_id: str) -> dict:
+    task_id = _new_task("Writing your full resume for this job")
+
+    def job(tid: str):
+        llm, conn = _llm()
+        j = db.job_by_id(conn, job_id)
+        if not j:
+            raise SystemExit("That job is no longer in your list")
+        _log(tid, "Reading your documents", 10)
+        documents, _files = intake.collect()
+        _log(tid, f"Rewriting your whole resume for {j['title']} at {j['company']}", 30)
+        resume = resume_builder.run(llm, documents, _graph(conn), j["title"], j["company"],
+                                    j["description"] or "")
+        problems = resume_builder.verify(resume, documents)
+        data = resume.model_dump(mode="json")
+        data["_problems"] = problems
+        db.add_application(conn, job_id)
+        db.save_artifact(conn, "resume_full", json.dumps(data), job_id)
+        current = db.get_application(conn, job_id)["stage"]
+        if pipeline.can_move(current, "tailored"):
+            pipeline.advance(conn, job_id, "tailored", "full resume generated")
+        _log(tid, f"Ready. Fact check: {len(problems)} item(s) to review", 100)
+        return {"problems": problems}
+
+    _run(task_id, job)
+    return {"task_id": task_id}
+
+
+@app.get("/api/resume-pdf/{job_id:path}")
+def resume_pdf_ep(job_id: str) -> Response:
+    from codeskate import resume_pdf as renderer
+    from codeskate.models import FullResume
+
+    conn = db.connect()
+    payload = db.latest_artifact(conn, "resume_full", job_id)
+    if payload is None:
+        raise HTTPException(404, "Create the full resume for this job first")
+    j = db.job_by_id(conn, job_id)
+    resume = FullResume.model_validate({k: v for k, v in payload.items() if not k.startswith("_")})
+    return Response(
+        renderer.render(resume), media_type="application/pdf",
+        headers={"Content-Disposition":
+                 f'inline; filename="{renderer.filename(resume, j["company"] if j else "")}"'},
+    )
+
+
 @app.post("/api/tailor/{job_id:path}")
 def tailor(job_id: str) -> dict:
     task_id = _new_task("Rewriting your resume")
@@ -827,6 +875,7 @@ def application(job_id: str) -> dict:
         },
         "stage": app_row["stage"] if app_row else None,
         "resume": db.latest_artifact(conn, "resume", job_id),
+        "resume_full": db.latest_artifact(conn, "resume_full", job_id),
         "outreach": db.latest_artifact(conn, "outreach", job_id),
         "prep": db.latest_artifact(conn, "prep_brief", job_id),
         "prefill": {k: v for k, v in prefill.items() if v not in (None, "", 0)},

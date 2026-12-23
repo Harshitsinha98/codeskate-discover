@@ -41,7 +41,15 @@ def database_configured() -> bool:
 def _raw_url() -> str:
     # Vercel's Neon integration sets DATABASE_URL; its Supabase integration sets
     # POSTGRES_URL. Either works.
-    return (os.getenv("DATABASE_URL", "") or os.getenv("POSTGRES_URL", "")).strip()
+    url = (os.getenv("DATABASE_URL", "") or os.getenv("POSTGRES_URL", "")).strip()
+    if url:
+        return url
+    # Vercel integrations add a custom prefix when one is typed in the
+    # "Connection Name" box (e.g. STORAGE_DATABASE_URL). Accept those too.
+    for name, value in sorted(os.environ.items()):
+        if (name.endswith("_DATABASE_URL") or name.endswith("_POSTGRES_URL")) and value.strip().startswith("postgres"):
+            return value.strip()
+    return ""
 
 
 def database_url() -> str:

@@ -27,8 +27,8 @@ os.environ.pop("GOOGLE_CLIENT_ID", None)
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from codeskate.agents import discovery, fit_scoring, outreach, resume_tailoring, skill_graph  # noqa: E402
-from codeskate.models import FitScore, OutreachPack, ResumeBullet, SkillGraph, TailoredResume  # noqa: E402
+from codeskate.agents import discovery, fit_scoring, outreach, resume_builder, resume_tailoring, skill_graph  # noqa: E402
+from codeskate.models import FullResume, FitScore, OutreachPack, ResumeBullet, SkillGraph, TailoredResume  # noqa: E402
 from saas import app as app_module, personal, store  # noqa: E402
 
 PASSED = FAILED = 0
@@ -66,6 +66,15 @@ resume_tailoring.run = lambda llm, g, t, co, d: TailoredResume(
     skills_line=["WhatsApp API"], fabrication_check="ok")
 outreach.run = lambda llm, g, r, t, co, d: OutreachPack(
     cover_letter="Dear team", recruiter_dm="Hi", hm_email_subject="Hello", hm_email="Body", followup_message="Following up")
+
+resume_builder.run = lambda llm, docs, g, t, co, d: FullResume.model_validate({
+    "name": "Harshit Sinha", "headline": "Solutions Engineer | Integrations", "summary": "Builds integrations for 4 years.",
+    "contact": {"email": "h@example.com", "links": ["github.com/Harshitsinha98"]},
+    "skills": [{"category": "Integrations", "items": ["WhatsApp API", "Webhooks"]}],
+    "experience": [{"title": "Service Desk Team Lead", "company": "Acme Telecom", "start": "2022", "end": "Present",
+                    "bullets": ["Led a 20-person shift", "Kept SLA above 99%"]}],
+    "projects": [{"name": "Codeskate CRM", "tech": ["Firebase"], "bullets": ["Built multi-tenant CRM"]}],
+    "education": [{"degree": "B.Tech", "institution": "Imaginary University"}]})
 
 c = TestClient(app_module.app)
 
@@ -129,6 +138,18 @@ a = c.get(f"/api/apply/{jid}").json()
 check("apply pack has resume, cover letter, notice period",
       a["resume"] and a["cover_letter"] == "Dear team" and a["prefill"].get("notice_period") == "90 days", str(a)[:300])
 check("outreach artifact readable", c.get(f"/api/artifact/outreach/{jid}").json()["payload"]["recruiter_dm"] == "Hi")
+r = c.get(f"/api/resume-pdf/{jid}")
+check("PDF before writing it is a 404", r.status_code == 404)
+t = run("resume_full", {"external_id": jid})
+check("full resume job finishes", t["state"] == "done", str(t.get("error")))
+probs = t["result"]["problems"]
+check("fact check flags an invented employer", any("Acme" in p for p in probs), str(probs))
+check("fact check flags an invented number", any("99" in p for p in probs), str(probs))
+check("fact check flags an invented institution", any("Imaginary" in p for p in probs), str(probs))
+r = c.get(f"/api/resume-pdf/{jid}")
+check("PDF downloads", r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+      and r.content[:4] == b"%PDF", str(r.status_code))
+check("PDF is named after you and the company", "Harshit_Sinha_Demo.pdf" in r.headers.get("content-disposition", ""))
 check("mark applied", c.post(f"/api/apply/{jid}", json={"note": ""}).json()["stage"] == "applied")
 p = c.get("/api/pipeline").json()
 check("pipeline exposes allowed moves", "screen" in p["moves"]["applied"])
@@ -149,6 +170,11 @@ os.environ["POSTGRES_URL"] = "postgres://u:p@h/db?sslmode=require&supa=base-pool
 os.environ.pop("DATABASE_URL")
 check("POSTGRES_URL accepted and supa param removed",
       engine.database_url() == "postgresql+psycopg://u:p@h/db?sslmode=require", engine.database_url())
+os.environ.pop("POSTGRES_URL")
+os.environ["STORAGE_DATABASE_URL"] = "postgresql://u:p@h/neon?sslmode=require"
+check("prefixed Vercel variable (STORAGE_DATABASE_URL) accepted",
+      engine.database_url() == "postgresql+psycopg://u:p@h/neon?sslmode=require", engine.database_url())
+os.environ.pop("STORAGE_DATABASE_URL")
 os.environ["DATABASE_URL"] = saved
 
 print(f"\n\n{PASSED} passed, {FAILED} failed")
