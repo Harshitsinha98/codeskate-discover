@@ -15,6 +15,10 @@ dependencies = [
     "rich>=13.7",
     "typer>=0.12",
     "uvicorn[standard]>=0.30",
+    # hosted app (Vercel installs from this file when it exists)
+    "SQLAlchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "cryptography>=42.0",
 ]
 
 [project.scripts]
