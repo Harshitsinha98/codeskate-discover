@@ -21,6 +21,7 @@ Two things matter and both are easy to get wrong:
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
 
 from sqlalchemy import Table, create_engine, insert
@@ -33,8 +34,20 @@ from .schema import metadata
 _engine: Engine | None = None
 
 
+def database_configured() -> bool:
+    return bool(_raw_url())
+
+
+def _raw_url() -> str:
+    # Vercel's Neon integration sets DATABASE_URL; its Supabase integration sets
+    # POSTGRES_URL. Either works.
+    return (os.getenv("DATABASE_URL", "") or os.getenv("POSTGRES_URL", "")).strip()
+
+
 def database_url() -> str:
-    url = os.getenv("DATABASE_URL", "").strip()
+    url = _raw_url()
+    # Supabase appends a "supa" query parameter that libpq does not understand.
+    url = re.sub(r"([?&])supa=[^&]*&?", r"\1", url).rstrip("?&")
     if not url:
         raise RuntimeError(
             "DATABASE_URL is not set. Use a Postgres URL in production — SQLite "

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in — CodeSkate</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }</style>
+</head>
+<body class="bg-slate-50 min-h-screen grid place-items-center p-4">
+  <form id="f" class="w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+    <div class="flex items-center gap-2">
+      <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white grid place-items-center font-bold">C</div>
+      <div class="font-semibold text-slate-900 text-lg">CodeSkate</div>
+    </div>
+    <p class="text-sm text-slate-500 mt-3">Enter your password to open your job search.</p>
+    <input id="pw" type="password" autocomplete="current-password" autofocus required
+           class="mt-4 w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-500"
+           placeholder="Password">
+    <button id="btn" class="mt-3 w-full rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm py-2.5 disabled:opacity-50">Sign in</button>
+    <div id="err" class="hidden mt-3 text-sm text-rose-600"></div>
+  </form>
+<script>
+document.getElementById('f').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('btn'), err = document.getElementById('err');
+  btn.disabled = true; err.classList.add('hidden');
+  try {
+    const r = await fetch('/api/auth/password', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: document.getElementById('pw').value }) });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.detail || 'Could not sign in');
+    location.href = '/app';
+  } catch (x) { err.textContent = x.message; err.classList.remove('hidden'); btn.disabled = false; }
+};
+</script>
+</body>
+</html>

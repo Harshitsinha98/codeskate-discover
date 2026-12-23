@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import Cookie, Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -32,12 +32,14 @@ from . import (  # handlers registers kinds
     billing,
     google_auth,
     handlers,
+    personal,
     plans,
     presets,
     queue,
     quota,
     store,
 )
+from . import engine as engine_module
 from .engine import create_all
 from . import runtime
 from .runtime import PlatformKeyMissing
@@ -101,9 +103,25 @@ async def ensure_schema(request: Request, call_next):  # noqa: ANN001, ANN201
     """
     global _schema_ready
     if not _schema_ready:
+        if not engine_module.database_configured():
+            return HTMLResponse(SETUP_NEEDED_HTML, status_code=503)
         create_all()
         _schema_ready = True
     return await call_next(request)
+
+
+SETUP_NEEDED_HTML = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>CodeSkate setup needed</title>
+<body style="font-family:system-ui;max-width:640px;margin:60px auto;padding:0 20px;line-height:1.55;color:#1e293b">
+<h1>Almost there: connect a database</h1>
+<p>The app is deployed, but it has nowhere to store your data yet.</p>
+<ol>
+<li>In Vercel, open this project, then <b>Storage</b> &rarr; <b>Create Database</b> &rarr; <b>Neon (Postgres)</b> &rarr; connect it to this project.</li>
+<li>In <b>Settings &rarr; Environment Variables</b>, add <code>APP_PASSWORD</code> (a long password you choose) and <code>OPENAI_API_KEY</code>.</li>
+<li>Open <b>Deployments</b>, click the three dots on the latest one, and choose <b>Redeploy</b>.</li>
+</ol>
+<p>Missing right now: <code>DATABASE_URL</code> (or <code>POSTGRES_URL</code>).</p>
+</body>"""
 
 
 # --------------------------------------------------------------------------- #
@@ -117,6 +135,8 @@ def current_user(cs_session: str | None = Cookie(default=None)) -> dict:
     user = store.session_user(auth.hash_token(cs_session))
     if not user:
         raise HTTPException(401, "Your session has expired — sign in again")
+    if personal.enabled() and not personal.is_owner(user):
+        raise HTTPException(401, "Sign in with your password")
     return user
 
 
@@ -128,6 +148,8 @@ def current_user(cs_session: str | None = Cookie(default=None)) -> dict:
 @app.get("/api/auth/google/start")
 def google_start(response: Response) -> dict:
     """Hand the browser a Google URL plus a state cookie to be echoed back."""
+    if personal.enabled():
+        raise HTTPException(404, "This deployment uses password sign-in")
     if not google_auth.configured():
         raise HTTPException(
             503,
@@ -148,6 +170,8 @@ def google_callback(
     cs_oauth_state: str | None = Cookie(default=None),
 ) -> RedirectResponse:
     """Where Google returns the user. Always ends in a redirect, never JSON."""
+    if personal.enabled():
+        return RedirectResponse("/signin", status_code=303)
     base = os.getenv("PUBLIC_BASE_URL", "").rstrip("/") or str(request.base_url).rstrip("/")
 
     def fail(reason: str) -> RedirectResponse:
@@ -184,6 +208,24 @@ def google_callback(
     return redirect
 
 
+class PasswordBody(BaseModel):
+    password: str = Field(min_length=1, max_length=500)
+
+
+@app.post("/api/auth/password")
+def password_login(body: PasswordBody, response: Response) -> dict:
+    """Personal mode only: one password, one owner account."""
+    if not personal.enabled():
+        raise HTTPException(404, "Password sign-in is not enabled on this deployment")
+    if not personal.check_password(body.password):
+        raise HTTPException(401, "Wrong password")
+    user = personal.owner()
+    session = auth.new_session()
+    store.create_session(session.token_hash, user["id"])
+    response.set_cookie(value=session.token, **auth.cookie_kwargs(SECURE_COOKIES))
+    return {"ok": True}
+
+
 @app.post("/api/auth/logout")
 def logout(response: Response, cs_session: str | None = Cookie(default=None)) -> dict:
     if cs_session:
@@ -197,6 +239,7 @@ def public_config() -> dict:
     """What the marketing, pricing and sign-in pages need before authentication."""
     return {
         "google_configured": google_auth.configured(),
+        "personal_mode": personal.enabled(),
         "billing_configured": billing.configured(),
         "plans": plans.catalogue(),
         "presets": presets.catalogue(),
@@ -325,6 +368,7 @@ class SetupBody(BaseModel):
     current_role: str = Field(default="", max_length=200)
     remote_ok: bool = True
     avoid: list[str] = Field(default_factory=list, max_length=40)
+    notice_period: str | None = Field(default=None, max_length=60)
 
 
 @app.get("/api/setup")
@@ -347,6 +391,7 @@ def get_setup(user: dict = Depends(current_user)) -> dict:
         or (graph or {}).get("total_years_experience")
         or 0,
         "min_salary_lpa": constraints.get("minimum_salary_inr_lpa") or 0,
+        "notice_period": constraints.get("notice_period") or "",
         "current_role": constraints.get("current_role") or (graph or {}).get("headline") or "",
         "remote_ok": saved.get("remote_ok", True),
         "avoid": [t.strip() for t in saved.get("avoid") or []],
@@ -363,6 +408,12 @@ def get_setup(user: dict = Depends(current_user)) -> dict:
 def post_setup(body: SetupBody, user: dict = Depends(current_user)) -> dict:
     """Turn the four questions on the setup screen into a full filter config."""
     existing = store.load_targets(user["id"]) or {}
+    keep = dict(existing.get("constraints") or {})
+    if body.notice_period is not None:
+        if body.notice_period.strip():
+            keep["notice_period"] = body.notice_period.strip()
+        else:
+            keep.pop("notice_period", None)
     try:
         config = presets.targets_for(
             body.roles,
@@ -372,7 +423,7 @@ def post_setup(body: SetupBody, user: dict = Depends(current_user)) -> dict:
             min_salary_lpa=body.min_salary_lpa,
             current_role=body.current_role,
             avoid=body.avoid,
-            keep_constraints=existing.get("constraints") or {},
+            keep_constraints=keep,
         )
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
@@ -458,6 +509,7 @@ def me(user: dict = Depends(current_user)) -> dict:
             "cities": targets.get("cities") or [],
         },
         "is_admin": admin.is_admin(user["email"]),
+        "personal_mode": personal.enabled(),
         "display_name": user.get("display_name"),
         "avatar_url": user.get("avatar_url"),
         # Runs, not dollars. What a call costs is the operator's problem.
@@ -716,6 +768,7 @@ def pipeline_view(user: dict = Depends(current_user)) -> dict:
 
     return {
         "stages": pipeline.STAGES,
+        "moves": {k: sorted(v) for k, v in pipeline._FORWARD.items()},  # noqa: SLF001
         "funnel": funnel,
         "rates": {
             "applied_total": applied,
@@ -1062,7 +1115,9 @@ def contact() -> FileResponse:
 
 
 @app.get("/")
-def home() -> FileResponse:
+def home() -> Response:
+    if personal.enabled():
+        return RedirectResponse("/app", status_code=307)
     return FileResponse(STATIC / "home.html")
 
 
@@ -1073,11 +1128,15 @@ def pricing() -> FileResponse:
 
 @app.get("/signin")
 def signin() -> FileResponse:
+    if personal.enabled():
+        return FileResponse(STATIC / "personal-signin.html")
     return FileResponse(STATIC / "signin.html")
 
 
 @app.get("/app")
 def app_page() -> FileResponse:
+    if personal.enabled():
+        return FileResponse(STATIC / "personal.html")
     return FileResponse(STATIC / "index.html")
 
 

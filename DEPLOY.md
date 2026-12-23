@@ -1,3 +1,18 @@
+# Personal use on Vercel (one person, password sign-in)
+
+Set `APP_PASSWORD` and the hosted app turns into a private, single-user tool with
+the simple UI: password sign-in instead of Google, no signup for anyone else,
+every agent unlocked, and the Pro monthly credit cap still limiting the OpenAI bill.
+
+1. Vercel → project → **Storage → Create Database → Neon** → connect to this project
+   (sets `DATABASE_URL`).
+2. **Settings → Environment Variables**: `APP_PASSWORD` (long), `OPENAI_API_KEY`.
+   Optional: `LLM_MODEL_CHEAP`, `LLM_MODEL_SMART`.
+3. **Deployments → Redeploy.** Open the production URL and sign in.
+
+Long jobs run in small pieces pushed along by the open page, so keep the tab open
+while "Find jobs" runs.
+
 # Deploying the hosted app
 
 The hosted app lives in `saas/` and is a different deployment target from the
